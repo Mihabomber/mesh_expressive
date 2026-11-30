@@ -278,10 +278,6 @@ class SessionManager(context: Context) {
         get() = prefs.getString("dnevnik_ru_token", null)
         set(value) = prefs.edit().putString("dnevnik_ru_token", value).apply()
 
-    /** Токен, с которым фоновая проверка может запрашивать оценки. */
-    val marksSyncToken: String?
-        get() = if (getActiveRegion().isDnevnikRu) dnevnikRuToken else authToken
-
     val isLoggedIn: Boolean
         get() = if (getActiveRegion().isDnevnikRu) {
             !dnevnikRuToken.isNullOrBlank()
