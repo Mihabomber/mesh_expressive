@@ -147,7 +147,12 @@ fun AuthScreen(
                             onSelectRegionClick = { showRegionPicker = true },
                             onLoginPrimaryClick = {
                                 lastUseEsia = true
-                                if (selectedRegion.isGosuslugiProvider) {
+                                if (selectedRegion.rgn == 37) {
+                                    // Ивановская область: вход и оценки через Дневник.ру
+                                    context.startActivity(
+                                        android.content.Intent(context, ru.mesh.expressive.DnevnikRuActivity::class.java)
+                                    )
+                                } else if (selectedRegion.isGosuslugiProvider) {
                                     screenState = AuthScreenState.WEBVIEW_LOGIN
                                     viewModel.prepareAuthWebViewUrl(useEsia = true)
                                 } else {
