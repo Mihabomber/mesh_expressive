@@ -16,7 +16,7 @@ class MarksSyncJobService : JobService() {
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val sessionManager = SessionManager(applicationContext)
-        if (!sessionManager.marksNotifyEnabled || sessionManager.authToken.isNullOrBlank()) {
+        if (!sessionManager.marksNotifyEnabled || sessionManager.marksSyncToken.isNullOrBlank()) {
             return false
         }
 

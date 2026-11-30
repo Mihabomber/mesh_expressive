@@ -77,6 +77,14 @@ fun AuthScreen(
     val oAuthError by viewModel.oAuthError.collectAsState()
     val authWebViewUrl by viewModel.authWebViewUrl.collectAsState()
     val selectedRegion by viewModel.selectedRegion.collectAsState()
+    val dnevnikRuLogin = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.onDnevnikRuLogin()
+            onAuthSuccess()
+        }
+    }
     var lastUseEsia by rememberSaveable { mutableStateOf(true) }
     var showRegionPicker by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -147,9 +155,8 @@ fun AuthScreen(
                             onSelectRegionClick = { showRegionPicker = true },
                             onLoginPrimaryClick = {
                                 lastUseEsia = true
-                                if (selectedRegion.rgn == 37) {
-                                    // Ивановская область: вход и оценки через Дневник.ру
-                                    context.startActivity(
+                                if (selectedRegion.isDnevnikRu) {
+                                    dnevnikRuLogin.launch(
                                         android.content.Intent(context, ru.mesh.expressive.DnevnikRuActivity::class.java)
                                     )
                                 } else if (selectedRegion.isGosuslugiProvider) {
@@ -661,7 +668,7 @@ private fun WelcomeLandingView(
                 )
             }
 
-            if (!selectedRegion.usesMosRuOAuth && !selectedRegion.isGosuslugiProvider) {
+            if (!selectedRegion.usesMosRuOAuth && !selectedRegion.isGosuslugiProvider && !selectedRegion.isDnevnikRu) {
                 OutlinedButton(
                     onClick = onLoginKauthClick,
                     modifier = Modifier

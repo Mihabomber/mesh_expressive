@@ -4,7 +4,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class ProviderType {
     MESH,
-    GOSUSLUGI_MY_SCHOOL
+    GOSUSLUGI_MY_SCHOOL,
+    DNEVNIK_RU
 }
 
 /**
@@ -31,6 +32,13 @@ data class RegionConfig(
 ) {
     val isGosuslugiProvider: Boolean
         get() = providerType == ProviderType.GOSUSLUGI_MY_SCHOOL
+
+    val isDnevnikRu: Boolean
+        get() = providerType == ProviderType.DNEVNIK_RU
+
+    /** Карта питания «Москвёнок» не относится к регионам с Дневник.ру. */
+    val supportsMeals: Boolean
+        get() = !isDnevnikRu
 
     val isMoscowRegion: Boolean
         get() = rgn == RegionRegistry.REGION_MOSCOW || rgn == RegionRegistry.REGION_MOSCOW_COLLEGE
@@ -162,7 +170,6 @@ object RegionRegistry {
         gosuslugiRegion(33, "Владимирская область", "Владимир", listOf("владимир", "владимирская")),
         gosuslugiRegion(34, "Волгоградская область", "Волгоград", listOf("волгоград", "волгоградская")),
         gosuslugiRegion(36, "Воронежская область", "Воронеж", listOf("воронеж", "воронежская")),
-        gosuslugiRegion(37, "Ивановская область", "Иваново", listOf("иваново", "ивановская")),
         gosuslugiRegion(38, "Иркутская область", "Иркутск", listOf("иркутск", "иркутская", "братск")),
         gosuslugiRegion(39, "Калининградская область", "Калининград", listOf("калининград", "калининградская")),
         gosuslugiRegion(41, "Камчатский край", "Камчатка", listOf("камчатка", "петропавловск-камчатский")),
@@ -216,6 +223,16 @@ object RegionRegistry {
         GOSUSLUGI_KRASNODAR,
         GOSUSLUGI_CHUVASHIA,
         GOSUSLUGI_RF,
+        RegionConfig(
+            rgn = 37,
+            name = "Ивановская область (Дневник.ру)",
+            shortName = "Иваново",
+            apiSchoolUrl = "https://dnevnik.ru",
+            apiBaseUrl = "https://dnevnik.ru",
+            authBaseUrl = "https://login.dnevnik.ru",
+            providerType = ProviderType.DNEVNIK_RU,
+            aliases = listOf("иваново", "ивановская", "дневник.ру", "dnevnik")
+        ),
         RegionConfig(
             rgn = 50,
             name = "Московская область",

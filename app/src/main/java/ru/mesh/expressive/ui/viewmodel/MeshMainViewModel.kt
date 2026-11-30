@@ -62,6 +62,7 @@ class MeshMainViewModel(
     fun resolveStartTab(): MainTab {
         val saved = try { MainTab.valueOf(sessionManager.startTab) } catch (_: Exception) { MainTab.DASHBOARD }
         if (saved == MainTab.AUTH) return MainTab.DASHBOARD
+        if (saved == MainTab.MEALS && !RegionRegistry.currentRegion.supportsMeals) return MainTab.DASHBOARD
         if (!RegionRegistry.currentRegion.isCollege && (saved == MainTab.GRADEBOOK || saved == MainTab.STUDENT_CARD)) {
             return MainTab.DASHBOARD
         }
@@ -177,13 +178,16 @@ class MeshMainViewModel(
         )
 
     private val _rawDockTabs = MutableStateFlow(parseDockTabs(sessionManager.dockTabsOrder))
-    val dockTabs: StateFlow<List<MainTab>> = combine(_rawDockTabs, isCollegeRegion) { tabs, isCollege ->
-        val filtered = if (isCollege) tabs else tabs.filter { it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD }
+    val dockTabs: StateFlow<List<MainTab>> = combine(_rawDockTabs, RegionRegistry.activeRegionFlow) { tabs, region ->
+        val allowed = if (region.supportsMeals) tabs else tabs.filter { it != MainTab.MEALS }
+        val filtered = if (region.isCollege) allowed else allowed.filter { it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD }
         if (filtered.size >= 2) filtered else DEFAULT_DOCK_TABS
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
-        initialValue = parseDockTabs(sessionManager.dockTabsOrder).let { tabs ->
+        initialValue = parseDockTabs(sessionManager.dockTabsOrder).filter {
+            it != MainTab.MEALS || RegionRegistry.currentRegion.supportsMeals
+        }.let { tabs ->
             if (RegionRegistry.currentRegion.isCollege) tabs
             else tabs.filter { it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD }.takeIf { it.size >= 2 } ?: DEFAULT_DOCK_TABS
         }
@@ -659,6 +663,11 @@ class MeshMainViewModel(
         }
         viewModelScope.launch {
             repository.unauthorizedEvent.collect {
+                if (RegionRegistry.currentRegion.isDnevnikRu) {
+                    // Тихого обновления токена нет: предлагаем войти заново
+                    _showReAuthDialog.value = true
+                    return@collect
+                }
                 val now = System.currentTimeMillis()
                 if (now - lastAutoRefreshSuccessMs < 60_000L) {
                     consecutivePostRefresh401Count++
@@ -1247,6 +1256,7 @@ class MeshMainViewModel(
         val isGosuslugiProvider = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider
         for ((tab, title, keywords) in tabEntries) {
             if (tab == MainTab.SOFT_SKILLS && isGosuslugiProvider) continue
+            if (tab == MainTab.MEALS && !ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) continue
             val score = fuzzyScore(q, title, keywords)
             if (score != null) {
                 scored.add(
@@ -1506,6 +1516,20 @@ class MeshMainViewModel(
             try {
                 repository.saveAuthToken(token)
             } catch (_: Exception) {
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    val dnevnikRuError: StateFlow<String?> = repository.dnevnikRuError
+
+    fun onDnevnikRuLogin() {
+        _showReAuthDialog.value = false
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                repository.onDnevnikRuLogin()
             } finally {
                 _isRefreshing.value = false
             }

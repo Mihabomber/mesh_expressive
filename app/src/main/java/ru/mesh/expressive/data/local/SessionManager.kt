@@ -274,8 +274,18 @@ class SessionManager(context: Context) {
         RegionRegistry.setCollegeRoleId("32")
     }
 
+    var dnevnikRuToken: String?
+        get() = prefs.getString("dnevnik_ru_token", null)
+        set(value) = prefs.edit().putString("dnevnik_ru_token", value).apply()
+
+    /** Токен, с которым фоновая проверка может запрашивать оценки. */
+    val marksSyncToken: String?
+        get() = if (getActiveRegion().isDnevnikRu) dnevnikRuToken else authToken
+
     val isLoggedIn: Boolean
-        get() = if (getActiveRegion().isGosuslugiProvider) {
+        get() = if (getActiveRegion().isDnevnikRu) {
+            !dnevnikRuToken.isNullOrBlank()
+        } else if (getActiveRegion().isGosuslugiProvider) {
             !epguSessionId.isNullOrBlank() && !epguAccessToken.isNullOrBlank()
         } else {
             !authToken.isNullOrBlank()
@@ -720,6 +730,7 @@ class SessionManager(context: Context) {
     fun logout() {
         prefs.edit()
             .remove("auth_token")
+            .remove("dnevnik_ru_token")
             .remove("profile_id")
             .remove("person_id")
             .remove("student_id")

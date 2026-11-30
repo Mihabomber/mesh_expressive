@@ -57,6 +57,7 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val viewMode by viewModel.marksViewMode.collectAsState()
     val showWeightedGpa by viewModel.showWeightedGpa.collectAsState()
+    val dnevnikRuError by viewModel.dnevnikRuError.collectAsState()
 
     val periodsSchedules by viewModel.periodsSchedules.collectAsState()
     val corePeriods by viewModel.corePeriods.collectAsState()
@@ -309,6 +310,24 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
             ) {
+                dnevnikRuError?.let { message ->
+                    item(key = "dnevnik_ru_error") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ExpressiveHeroShape,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.padding(20.dp),
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                }
+
                 // 1. GPA Hero Card (динамический средний балл за выбранный период)
                 item(key = "gpa_hero_card") {
                     Card(

@@ -128,7 +128,7 @@ object MarksNotificationManager {
      */
     fun pollNotificationsSearch(context: Context, sessionManager: SessionManager) {
         if (!sessionManager.marksNotifyEnabled) return
-        val token = sessionManager.authToken?.takeIf { it.isNotBlank() } ?: return
+        val token = sessionManager.marksSyncToken?.takeIf { it.isNotBlank() } ?: return
         val studentId = sessionManager.studentId.takeIf { it > 0L } ?: return
         val profileId = sessionManager.profileId
 

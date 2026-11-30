@@ -373,7 +373,9 @@ fun MeshMainApp(
     val systemServices = remember(viewModel.isLoggedIn) {
         listOf(
             DrawerEntry(MainTab.SETTINGS, "Настройки", Icons.Rounded.Settings),
-            DrawerEntry(MainTab.AUTH, if (viewModel.isLoggedIn) "Сменить аккаунт" else "Вход mos.ru", Icons.Rounded.AccountCircle)
+            DrawerEntry(MainTab.AUTH, if (viewModel.isLoggedIn) "Сменить аккаунт"
+                else if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Вход"
+                else "Вход mos.ru", Icons.Rounded.AccountCircle)
         )
     }
 
@@ -382,9 +384,11 @@ fun MeshMainApp(
     val filteredCollegeServices = remember(collegeServices, drawerVisibleTabs, isCollegeRegion) {
         if (isCollegeRegion) collegeServices.filter { it.tab in drawerVisibleTabs } else emptyList()
     }
-    val filteredSchoolServices = remember(schoolServices, drawerVisibleTabs, isGosuslugiProvider) {
+    val supportsMeals = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals
+    val filteredSchoolServices = remember(schoolServices, drawerVisibleTabs, isGosuslugiProvider, supportsMeals) {
         schoolServices.filter {
-            it.tab in drawerVisibleTabs && !(it.tab == MainTab.SOFT_SKILLS && isGosuslugiProvider)
+            it.tab in drawerVisibleTabs && !(it.tab == MainTab.SOFT_SKILLS && isGosuslugiProvider) &&
+                !(it.tab == MainTab.MEALS && !supportsMeals)
         }
     }
     val filteredAchievementServices = remember(achievementServices, drawerVisibleTabs) {

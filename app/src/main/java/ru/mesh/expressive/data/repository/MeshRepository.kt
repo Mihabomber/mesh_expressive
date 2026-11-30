@@ -1147,7 +1147,58 @@ class MeshRepository(val sessionManager: SessionManager) {
         return first
     }
 
+    private val _dnevnikRuError = MutableStateFlow<String?>(null)
+    val dnevnikRuError: StateFlow<String?> = _dnevnikRuError.asStateFlow()
+
+    private val dnevnikRuClient by lazy { ru.mesh.expressive.data.remote.DnevnikRuClient() }
+
+    /** После входа убирает демо-данные и данные прошлого аккаунта и загружает оценки. */
+    suspend fun onDnevnikRuLogin() {
+        sessionManager.clearCache()
+        clearToEmpty()
+        _corePeriods.value = emptyList()
+        _periodsSchedules.value = emptyList()
+        _vacationPeriods.value = emptyList()
+        _upcomingVacation.value = null
+        _academicClassRanks.value = emptyList()
+        _dnevnikRuError.value = null
+        fetchRemoteData(forceRefresh = true)
+    }
+
+    private fun fetchDnevnikRuData() {
+        val token = sessionManager.dnevnikRuToken
+        if (token.isNullOrBlank()) return
+        // Пока шла загрузка, пользователь мог выйти или сменить аккаунт
+        fun stillCurrent() = sessionManager.dnevnikRuToken == token &&
+            ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu
+        try {
+            val diary = ru.mesh.expressive.data.remote.DnevnikRuApi.loadDiary(
+                today = java.time.LocalDate.now(),
+                pause = { Thread.sleep(200) },
+                get = { dnevnikRuClient.get(it, token) }
+            )
+            if (!stillCurrent()) return
+            _studentProfile.value = diary.profile
+            _subjectSummaries.value = diary.subjects
+            sessionManager.cachedProfile = diary.profile
+            sessionManager.cachedSubjectSummaries = diary.subjects
+            _dnevnikRuError.value = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!stillCurrent()) return
+            _dnevnikRuError.value = ru.mesh.expressive.data.remote.DnevnikRuApi.errorMessage(e)
+            if ((e as? ru.mesh.expressive.data.remote.DnevnikRuHttpException)?.needsLogin == true) {
+                notifyUnauthorized()
+            }
+        }
+    }
+
     private suspend fun fetchRemoteDataInternal(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
+        if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+            fetchDnevnikRuData()
+            return@withContext
+        }
         if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider) {
             fetchGosuslugiRemoteDataInternal()
             return@withContext
@@ -5748,6 +5799,7 @@ class MeshRepository(val sessionManager: SessionManager) {
 
     fun logout() {
         sessionManager.logout()
+        _dnevnikRuError.value = null
         _corePeriods.value = emptyList()
         _epguRegions.value = emptyList()
         _epguSyncError.value = null

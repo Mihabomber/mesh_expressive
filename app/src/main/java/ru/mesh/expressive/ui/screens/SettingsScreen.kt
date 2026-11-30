@@ -1174,6 +1174,7 @@ fun SettingsScreen(
             MainTab.entries.filter {
                 it != MainTab.AUTH &&
                     !(it == MainTab.SOFT_SKILLS && isGosuslugiProvider) &&
+                    !(it == MainTab.MEALS && !ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) &&
                     (isCollegeRegion || (it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD))
             }
         }
@@ -1202,7 +1203,7 @@ fun SettingsScreen(
                     add(MainTab.STUDENT_CARD)
                     add(MainTab.GRADEBOOK)
                 }
-                add(MainTab.MEALS)
+                if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) add(MainTab.MEALS)
                 add(MainTab.ATTENDANCE)
                 add(MainTab.CLASSMATES)
                 if (!isGosuslugiProvider) add(MainTab.SOFT_SKILLS)

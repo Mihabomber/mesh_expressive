@@ -57,14 +57,10 @@
 
         <activity
             android:name=".DnevnikRuActivity"
-            android:label="Дневник.ру"
-            android:exported="true"
-            android:theme="@style/Theme.MeshExpressive">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:label="Вход в Дневник.ру"
+            android:exported="false"
+            android:theme="@style/Theme.MeshExpressive"
+            android:windowSoftInputMode="adjustResize" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
