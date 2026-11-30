@@ -1,25 +1,36 @@
 package ru.mesh.expressive
 
-import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
+import ru.mesh.expressive.data.local.SessionManager
+import ru.mesh.expressive.data.remote.DnevnikRuApi
+import ru.mesh.expressive.data.remote.DnevnikRuHttpException
+import ru.mesh.expressive.ui.screens.DnevnikRuScreen
+import ru.mesh.expressive.ui.screens.DnevnikRuState
+import ru.mesh.expressive.ui.theme.MeshExpressiveTheme
 import java.time.LocalDate
 import kotlin.concurrent.thread
 
-/** Отдельный экран: оценки из Дневник.ру по access token пользователя. */
-class DnevnikRuActivity : Activity() {
+/** Вход в Дневник.ру и последние оценки. */
+class DnevnikRuActivity : ComponentActivity() {
     private val client = OkHttpClient()
     private val prefs by lazy {
         EncryptedSharedPreferences.create(
@@ -29,51 +40,82 @@ class DnevnikRuActivity : Activity() {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     }
-
-    private lateinit var web: WebView
-    private lateinit var output: TextView
-    private lateinit var panel: ScrollView
+    private var state by mutableStateOf(DnevnikRuState())
+    private var showLogin by mutableStateOf(false)
+    private var generation = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        output = TextView(this).apply { textSize = 16f; setTextIsSelectable(true) }
-        val refresh = Button(this).apply { text = "Обновить оценки" }
-        val relogin = Button(this).apply { text = "Войти заново" }
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-            addView(refresh); addView(relogin); addView(output)
-        }
-        panel = ScrollView(this).apply { addView(column) }
-        web = WebView(this)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                captureToken(request.url)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val settings = SessionManager(this)
+        // Новый ключ: токен со старым набором прав больше не используется
+        prefs.edit().remove("token").apply()
+        val saved = prefs.getString(TOKEN_KEY, null)
+        if (saved != null) load(saved) else showLogin = true
 
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (captureToken(Uri.parse(url))) view.stopLoading()
+        setContent {
+            val dark = when (settings.themeMode) {
+                "DARK" -> true
+                "LIGHT" -> false
+                else -> isSystemInDarkTheme()
+            }
+            MeshExpressiveTheme(
+                darkTheme = dark,
+                dynamicColor = settings.isMonetEnabled,
+                amoledDark = settings.isAmoledDark,
+                accentId = settings.accentPresetId,
+                customAccentArgb = settings.customAccentArgb,
+                wallpaperAccentArgb = settings.wallpaperAccentArgb
+            ) {
+                if (showLogin) {
+                    LoginWebView()
+                } else {
+                    DnevnikRuScreen(
+                        state = state,
+                        onRefresh = {
+                            prefs.getString(TOKEN_KEY, null)?.let(::load) ?: run { showLogin = true }
+                        },
+                        onLogin = {
+                            generation++
+                            prefs.edit().remove(TOKEN_KEY).apply()
+                            state = DnevnikRuState()
+                            showLogin = true
+                        },
+                        onBack = ::finish
+                    )
+                }
             }
         }
-        setContentView(FrameLayout(this).apply {
-            fitsSystemWindows = true
-            addView(panel); addView(web)
-        })
-        refresh.setOnClickListener { prefs.getString("token", null)?.let(::show) ?: login() }
-        relogin.setOnClickListener {
-            prefs.edit().remove("token").apply()
-            login()
-        }
-        prefs.getString("token", null)?.let(::show) ?: login()
     }
 
-    private fun login() {
-        panel.visibility = View.GONE
-        web.visibility = View.VISIBLE
-        web.loadUrl(AUTH_URL)
+    @Composable
+    private fun LoginWebView() {
+        var web by remember { mutableStateOf<WebView?>(null) }
+        BackHandler {
+            val view = web
+            if (view != null && view.canGoBack()) view.goBack() else finish()
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                            captureToken(request.url)
+
+                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            if (captureToken(Uri.parse(url))) view.stopLoading()
+                        }
+                    }
+                    loadUrl(DnevnikRuApi.AUTH_URL)
+                    web = this
+                }
+            },
+            onRelease = { it.destroy() }
+        )
     }
 
     /** Токен принимается только из адреса на домене dnevnik.ru. */
@@ -84,29 +126,42 @@ class DnevnikRuActivity : Activity() {
             .firstOrNull { it.startsWith("access_token=") }
             ?.substringAfter('=')?.let(Uri::decode)
         if (token.isNullOrEmpty()) return false
-        prefs.edit().putString("token", token).apply()
-        show(token)
+        if (showLogin) {
+            prefs.edit().putString(TOKEN_KEY, token).apply()
+            showLogin = false
+            load(token)
+        }
         return true
     }
 
-    private var loading = false
-
-    private fun show(token: String) {
-        web.visibility = View.GONE
-        panel.visibility = View.VISIBLE
-        if (loading) return
-        loading = true
-        output.text = "Загрузка..."
+    private fun load(token: String) {
+        if (state.loading) return
+        val current = ++generation
+        state = state.copy(loading = true, error = null)
         thread {
-            val result = runCatching { loadMarks(token) }
-                .getOrElse { "Ошибка: ${it.message}" }
-            runOnUiThread { output.text = result; loading = false }
+            val result = runCatching {
+                DnevnikRuApi.recentMarks(LocalDate.now(), pause = { Thread.sleep(200) }) { get(it, token) }
+            }
+            runOnUiThread {
+                if (current != generation) return@runOnUiThread
+                state = result.fold(
+                    onSuccess = { DnevnikRuState(marks = it, loaded = true) },
+                    onFailure = {
+                        val needsLogin = (it as? DnevnikRuHttpException)?.needsLogin == true
+                        state.copy(
+                            loading = false,
+                            needsLogin = needsLogin,
+                            error = when {
+                                needsLogin -> "Дневник.ру не дал доступ. Войдите заново и разрешите запрошенные права."
+                                it is DnevnikRuHttpException -> "Сервер Дневник.ру ответил ошибкой ${it.code}."
+                                it is java.io.IOException -> "Нет связи с Дневник.ру. Проверьте интернет."
+                                else -> it.message ?: "Не удалось загрузить оценки."
+                            }
+                        )
+                    }
+                )
+            }
         }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (web.visibility == View.VISIBLE && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
     private fun get(path: String, token: String): String {
@@ -117,48 +172,12 @@ class DnevnikRuActivity : Activity() {
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            check(response.isSuccessful) { "HTTP ${response.code} на $path\n${body.take(300)}" }
+            if (!response.isSuccessful) throw DnevnikRuHttpException(response.code, body)
             return body
         }
     }
 
-    private fun loadMarks(token: String): String {
-        val context = JSONObject(get("users/me/context", token))
-        val personId = context.getLong("personId")
-        val groups = context.getJSONArray("eduGroups")
-        check(groups.length() > 0) { "В аккаунте нет класса (нужен аккаунт ученика)" }
-        val group = groups.getJSONObject(0)
-        // id_str сохраняет длинные идентификаторы без потерь
-        val groupId = group.optString("id_str").ifEmpty { group.getLong("id").toString() }
-
-        val today = LocalDate.now()
-        val from = today.minusDays(30)
-
-        val subjects = JSONArray(get("edu-groups/$groupId/subjects", token))
-        val recent = mutableListOf<Pair<String, String>>() // дата -> предмет и оценка
-        for (i in 0 until subjects.length()) {
-            val subject = subjects.getJSONObject(i)
-            val subjectId = subject.optString("id_str").ifEmpty { subject.getLong("id").toString() }
-            val marks = JSONArray(
-                get("persons/$personId/subjects/$subjectId/marks/$from/$today", token)
-            )
-            for (j in 0 until marks.length()) {
-                val mark = marks.getJSONObject(j)
-                recent += mark.optString("date") to
-                    "${subject.optString("name")}: ${mark.optString("value")}"
-            }
-            Thread.sleep(200) // не долбим API
-        }
-        if (recent.isEmpty()) return "За последние 30 дней оценок не найдено"
-        return "Последние оценки (за 30 дней)\n\n" +
-            recent.sortedByDescending { it.first }.joinToString("\n\n") {
-                "${it.first.take(10)}\n${it.second}"
-            }
-    }
-
     private companion object {
-        // client_id взят из README сторонней библиотеки DnevnikRuAPI; лучше заменить на свой
-        const val AUTH_URL = "https://login.dnevnik.ru/oauth2?response_type=token" +
-            "&client_id=b8006d75-70a9-4291-885c-13d8511bb2ae&scope=CommonInfo,EducationalInfo"
+        const val TOKEN_KEY = "token_v2"
     }
 }

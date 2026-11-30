@@ -59,7 +59,7 @@
             android:name=".DnevnikRuActivity"
             android:label="Дневник.ру"
             android:exported="true"
-            android:theme="@android:style/Theme.DeviceDefault">
+            android:theme="@style/Theme.MeshExpressive">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
