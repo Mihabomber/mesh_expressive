@@ -34,7 +34,9 @@ data class DnevnikRuSession(
     val personId: String,
     val groupId: String,
     val subjectNames: Map<String, String>,
-    val marksByLesson: Map<String, List<MarkItem>>
+    val marksByLesson: Map<String, List<MarkItem>>,
+    /** Другие идентификаторы этого же аккаунта: часть запросов ждёт не personId. */
+    val altIds: List<String> = emptyList()
 )
 
 class DnevnikRuHttpException(val code: Int, val body: String) : Exception("HTTP $code") {
@@ -107,9 +109,9 @@ object DnevnikRuApi {
         today: LocalDate,
         pause: () -> Unit = {},
         lessonCache: MutableMap<String, String> = mutableMapOf(),
-        get: (String) -> String
+        get rawGet: (String) -> String
     ): DnevnikRuDiary {
-        val context = JsonParser.parseString(get("users/me/context")).asJsonObject
+        val context = JsonParser.parseString(rawGet("users/me/context")).asJsonObject
         val personId = context.string("personId")
         val group = context.firstObject("eduGroups")
         check(personId.isNotEmpty() && group != null) {
@@ -118,6 +120,8 @@ object DnevnikRuApi {
         val groupId = group.id()
         val school = context.firstObject("schools")
         val className = group.string("name")
+        val altIds = collectAltIds(context, personId, rawGet)
+        val get = withPersonFallback(personId, altIds, rawGet)
         val identity = loadOwnIdentity(context, personId, get)
         val profile = StudentProfile(
             id = personId,
@@ -163,7 +167,7 @@ object DnevnikRuApi {
                 }
         }
 
-        val session = DnevnikRuSession(personId, groupId, subjectNames, marksByLesson)
+        val session = DnevnikRuSession(personId, groupId, subjectNames, marksByLesson, altIds)
         val warnings = mutableListOf<String>()
         fun <T> optional(title: String, block: () -> T): T? = try {
             block()
@@ -312,6 +316,48 @@ object DnevnikRuApi {
         return Identity(first, last, middle, photo)
     }
 
+    private val idFields = listOf("personId", "personId_str", "userId", "userId_str", "id", "id_str")
+
+    private fun collectAltIds(context: JsonObject, personId: String, get: (String) -> String): List<String> {
+        val found = linkedSetOf<String>()
+        fun scan(source: JsonObject?) {
+            source ?: return
+            for (name in idFields) source.string(name).takeIf { it.isNotEmpty() }?.let(found::add)
+        }
+        scan(context)
+        scan(try { JsonParser.parseString(get("users/me")).obj() } catch (e: Exception) { null })
+        found.remove(personId)
+        return found.toList()
+    }
+
+    /**
+     * Часть запросов отвечает 403 «do not have child», если личный идентификатор не тот, что ждёт сервер.
+     * Тогда пробуем остальные идентификаторы аккаунта и запрос через users/me.
+     */
+    private fun withPersonFallback(
+        personId: String,
+        altIds: List<String>,
+        get: (String) -> String
+    ): (String) -> String = fun(path: String): String {
+        try {
+            return get(path)
+        } catch (e: DnevnikRuHttpException) {
+            val prefix = "persons/$personId/"
+            if (e.code != 403 || !path.startsWith(prefix)) throw e
+            val rest = path.removePrefix(prefix)
+            val tries = altIds.map { "persons/$it/$rest" } +
+                if (rest.startsWith("school/")) listOf("users/me/$rest") else emptyList()
+            for (candidate in tries) {
+                try {
+                    return get(candidate)
+                } catch (x: DnevnikRuHttpException) {
+                    if (x.code != 403) throw x
+                }
+            }
+            throw e
+        }
+    }
+
     /** Только названия полей, без значений: помогает разобраться с незнакомым ответом. */
     private fun fieldNames(source: JsonObject): String = source.keySet().take(20).joinToString(", ")
 
@@ -433,8 +479,9 @@ object DnevnikRuApi {
         to: LocalDate,
         today: LocalDate,
         pause: () -> Unit = {},
-        get: (String) -> String
+        get rawGet: (String) -> String
     ): Schedule {
+        val get = withPersonFallback(session.personId, session.altIds, rawGet)
         val days = sortedMapOf<String, MutableMap<String, LessonScheduleItem>>()
         val homework = LinkedHashMap<String, HomeworkItem>()
         var start = from
@@ -688,7 +735,7 @@ object DnevnikRuApi {
             try {
                 return attempt().flatMap { path ->
                     pause()
-                    parseArray(get(path))
+                    parseLogEntries(get(path))
                 }.distinctBy { it.ref("lesson", "lessonId") }
             } catch (e: DnevnikRuHttpException) {
                 if (e.needsLogin || (e.code != 400 && e.code != 404)) throw e
@@ -696,6 +743,17 @@ object DnevnikRuApi {
             }
         }
         throw failure ?: IllegalStateException("нет подходящего запроса")
+    }
+
+    /** Журнал приходит либо списком, либо объектом {logEntries, lessons}. */
+    private fun parseLogEntries(body: String): List<JsonObject> {
+        val root = JsonParser.parseString(body)
+        val entries = root.obj()?.get("logEntries")
+        return if (entries != null && entries.isJsonArray) {
+            entries.asJsonArray.mapNotNull { it.obj() }
+        } else {
+            parseArray(body)
+        }
     }
 
     private fun attendanceFromSchedule(

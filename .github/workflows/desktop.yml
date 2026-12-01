@@ -1,0 +1,31 @@
+name: Desktop
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows, file: DnevnikRu-Windows.exe, src: dist/DnevnikRu.exe }
+          - { os: ubuntu-latest, name: Linux, file: DnevnikRu-Linux, src: dist/DnevnikRu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --windowed --name DnevnikRu desktop/dnevnik_desktop.py
+      - run: python -c "import shutil; shutil.copy('${{ matrix.src }}', '${{ matrix.file }}')"
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: '${{ matrix.file }}' }
+      - name: Attach to release
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
+        run: gh release upload v1.0.0 "${{ matrix.file }}" --clobber || true
