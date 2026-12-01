@@ -109,8 +109,9 @@ object DnevnikRuApi {
         today: LocalDate,
         pause: () -> Unit = {},
         lessonCache: MutableMap<String, String> = mutableMapOf(),
-        get rawGet: (String) -> String
+        get: (String) -> String
     ): DnevnikRuDiary {
+        val rawGet = get
         val context = JsonParser.parseString(rawGet("users/me/context")).asJsonObject
         val personId = context.string("personId")
         val group = context.firstObject("eduGroups")
@@ -121,6 +122,7 @@ object DnevnikRuApi {
         val school = context.firstObject("schools")
         val className = group.string("name")
         val altIds = collectAltIds(context, personId, rawGet)
+        @Suppress("NAME_SHADOWING")
         val get = withPersonFallback(personId, altIds, rawGet)
         val identity = loadOwnIdentity(context, personId, get)
         val profile = StudentProfile(
@@ -479,9 +481,10 @@ object DnevnikRuApi {
         to: LocalDate,
         today: LocalDate,
         pause: () -> Unit = {},
-        get rawGet: (String) -> String
+        get: (String) -> String
     ): Schedule {
-        val get = withPersonFallback(session.personId, session.altIds, rawGet)
+        @Suppress("NAME_SHADOWING")
+        val get = withPersonFallback(session.personId, session.altIds, get)
         val days = sortedMapOf<String, MutableMap<String, LessonScheduleItem>>()
         val homework = LinkedHashMap<String, HomeworkItem>()
         var start = from
