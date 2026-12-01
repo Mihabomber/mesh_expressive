@@ -110,15 +110,21 @@ object DnevnikRuApi {
         get: (String) -> String
     ): DnevnikRuDiary {
         val context = JsonParser.parseString(get("users/me/context")).asJsonObject
-        val personId = context.string("personId")
+        val ownPersonId = context.string("personId")
         val group = context.firstObject("eduGroups")
-        check(personId.isNotEmpty() && group != null) {
+        check(ownPersonId.isNotEmpty() && group != null) {
             "В аккаунте нет класса. Нужен аккаунт ученика."
         }
         val groupId = group.id()
+        // Аккаунт родителя: собственный personId учебные запросы не проходит — сервер
+        // отвечает 403 «пользователь не имеет детей с таким же идентификатором».
+        // В этом случае ученик — ребёнок из context.children или users/me/children.
+        val personId = studentPersonId(context, ownPersonId, groupId, get)
         val school = context.firstObject("schools")
         val className = group.string("name")
-        val identity = loadOwnIdentity(context, personId, get)
+        // У родителя имя и фото в context — его собственные, поэтому сначала
+        // спрашиваем карточку ученика (persons/{personId}) и только потом context.
+        val identity = loadOwnIdentity(context, personId, get, useContextFirst = personId == ownPersonId)
         val profile = StudentProfile(
             id = personId,
             personId = personId.toLongOrNull() ?: 0L,
@@ -275,9 +281,16 @@ object DnevnikRuApi {
 
     /**
      * Имя и фото самого ученика. В users/me/context их может не быть, тогда спрашиваем
-     * карточку своей персоны и своего пользователя. Эти запросы необязательны.
+     * карточку своей персоны и своего пользователя. Эти запросы необязательные.
+     * [useContextFirst] = false (аккаунт родителя): сначала карточку ученика —
+     * имя и фото в context принадлежат родителю, а не ребёнку.
      */
-    private fun loadOwnIdentity(context: JsonObject, personId: String, get: (String) -> String): Identity {
+    private fun loadOwnIdentity(
+        context: JsonObject,
+        personId: String,
+        get: (String) -> String,
+        useContextFirst: Boolean = true
+    ): Identity {
         var first = ""
         var last = ""
         var middle = ""
@@ -299,7 +312,7 @@ object DnevnikRuApi {
             }
             if (photo == null) photo = photoOf(source)
         }
-        take(context)
+        if (useContextFirst) take(context)
         for (path in listOf("persons/$personId", "users/me")) {
             if ((first.isNotBlank() || last.isNotBlank()) && photo != null) break
             val body = try {
@@ -309,7 +322,60 @@ object DnevnikRuApi {
             }
             take(body)
         }
+        if (!useContextFirst) take(context)
         return Identity(first, last, middle, photo)
+    }
+
+    /**
+     * PersonId ученика, от лица которого идут учебные запросы (оценки, расписание,
+     * домашка, пропуски). Ученику подходит его собственный personId из context.
+     * У родителя в context.personId стоит он сам, и учебные запросы сервер
+     * отклоняет с 403 «пользователь не имеет детей с таким же идентификатором»,
+     * поэтому берём ребёнка: из context.children, а если их нет — из
+     * users/me/children. Из нескольких детей выбираем того, кто учится
+     * в классе из context, иначе первого.
+     */
+    private fun studentPersonId(
+        context: JsonObject,
+        ownId: String,
+        groupId: String,
+        get: (String) -> String
+    ): String {
+        // Аккаунт ученика: детей не запрашиваем
+        val roles = context.array("roles").mapNotNull { it.takeIf { it.isJsonPrimitive }?.asString }
+        if ("EduStudent" in roles) return ownId
+        var children = context.objects("children")
+        if (children.isEmpty()) {
+            children = try {
+                parseArray(get("users/me/children"))
+            } catch (e: Exception) {
+                // Дети недоступны: останется собственный personId (запросы от ученика)
+                emptyList()
+            }
+        }
+        if (children.isEmpty()) return ownId
+        // Форма записи ребёнка бывает разной: {"personId":300},
+        // {"person":{"id":300}} или {"person":300} — все ведут к id ребёнка
+        fun childId(child: JsonObject): String {
+            val person = child.get("person")
+            return child.string("personId")
+                .ifEmpty {
+                    when {
+                        person == null -> ""
+                        person.isJsonPrimitive -> person.asString
+                        else -> person.obj()?.id().orEmpty()
+                    }
+                }
+                .ifEmpty { child.id() }
+        }
+        val inGroup = children.firstOrNull { child ->
+            groupId.isNotEmpty() && (
+                child.string("groupId") == groupId ||
+                    child.objects("eduGroups").any { it.id() == groupId } ||
+                    child.array("groupIds").any { it.isJsonPrimitive && it.asString == groupId }
+                )
+        }
+        return (inGroup ?: children.first()).let { childId(it) }.ifEmpty { ownId }
     }
 
     /** Только названия полей, без значений: помогает разобраться с незнакомым ответом. */
@@ -594,7 +660,7 @@ object DnevnikRuApi {
         pause: () -> Unit,
         get: (String) -> String
     ): List<AttendanceMark> {
-        val entries = loadLessonLog(session, from, today, pause, get)
+        val entries = loadLessonLog(session, from, today, lessonCache, pause, get)
         var lookups = 0
         return entries.mapNotNull { entry ->
             val status = entry.string("status")
@@ -662,6 +728,7 @@ object DnevnikRuApi {
         session: DnevnikRuSession,
         from: LocalDate,
         today: LocalDate,
+        lessonCache: MutableMap<String, String>,
         pause: () -> Unit,
         get: (String) -> String
     ): List<JsonObject> {
@@ -688,7 +755,7 @@ object DnevnikRuApi {
             try {
                 return attempt().flatMap { path ->
                     pause()
-                    parseArray(get(path))
+                    parseLessonLog(get(path), lessonCache)
                 }.distinctBy { it.ref("lesson", "lessonId") }
             } catch (e: DnevnikRuHttpException) {
                 if (e.needsLogin || (e.code != 400 && e.code != 404)) throw e
@@ -696,6 +763,23 @@ object DnevnikRuApi {
             }
         }
         throw failure ?: IllegalStateException("нет подходящего запроса")
+    }
+
+    /**
+     * Журнал приходит либо массивом записей, либо объектом
+     * {"logEntries": [...], "lessons": [...]}. Во второй форме заодно сохраняем
+     * уроки в [lessonCache] — не придётся запрашивать их по одному ради
+     * предмета и даты пропуска.
+     */
+    private fun parseLessonLog(body: String, lessonCache: MutableMap<String, String>): List<JsonObject> {
+        val wrapped = JsonParser.parseString(body).obj() ?: return parseArray(body)
+        val entries = wrapped.get("logEntries")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?: return parseArray(body)
+        for (lesson in wrapped.objects("lessons")) {
+            val id = lesson.id()
+            if (id.isNotEmpty()) lessonCache[id] = lesson.toString()
+        }
+        return entries.mapNotNull { it.obj() }
     }
 
     private fun attendanceFromSchedule(
