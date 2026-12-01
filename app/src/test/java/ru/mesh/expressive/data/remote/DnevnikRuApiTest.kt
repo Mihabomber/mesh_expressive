@@ -117,6 +117,97 @@ class DnevnikRuApiTest {
     }
 
     @Test
+    fun parentAccountRequestsDiaryForTheChild() {
+        val server = fakeServer()
+        val requested = mutableListOf<String>()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            requested += path
+            when {
+                path == "users/me/context" ->
+                    """{"personId":100,"firstName":"Мария","lastName":"Мамина",
+                        "roles":["EduParent"],
+                        "schools":[{"id":55,"name":"Школа"}],
+                        "eduGroups":[{"id_str":"2000000000000000002","id":1,"name":"8А"}],
+                        "children":[{"personId":300}]}"""
+                path == "persons/300" ->
+                    """{"id":300,"firstName":"Анна","lastName":"Дочкина"}"""
+                else -> server(path)
+            }
+        }
+        // Учебные запросы идут от лица ребёнка, а не самого родителя
+        assertTrue(requested.none { it.startsWith("persons/100/") })
+        assertTrue(requested.any { it.startsWith("persons/300/subjects/1/marks/") })
+        assertTrue(requested.any { it == "persons/300" })
+        // Имя и фото берутся с карточки ребёнка, а не из context родителя
+        assertEquals("Анна", diary.profile.firstName)
+        assertEquals("Дочкина", diary.profile.lastName)
+        assertEquals("8А", diary.profile.className)
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
+    }
+
+    @Test
+    fun childIdIsTakenFromUsersMeChildrenWhenContextHasNone() {
+        val server = fakeServer()
+        val requested = mutableListOf<String>()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            requested += path
+            when {
+                path == "users/me/context" ->
+                    """{"personId":100,"roles":["EduParent"],
+                        "schools":[{"id":55,"name":"Школа"}],
+                        "eduGroups":[{"id_str":"2000000000000000002","id":1,"name":"8А"}]}"""
+                path == "users/me/children" ->
+                    """[{"person":300,"name":"Сын"}]"""
+                path == "persons/300" ->
+                    """{"id":300,"firstName":"Анна","lastName":"Дочкина"}"""
+                else -> server(path)
+            }
+        }
+        assertTrue(requested.any { it == "users/me/children" })
+        assertTrue(requested.none { it.startsWith("persons/100/") })
+        assertTrue(requested.any { it.startsWith("persons/300/subjects/1/marks/") })
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
+    }
+
+    @Test
+    fun studentAccountKeepsOwnPersonId() {
+        val server = fakeServer()
+        val requested = mutableListOf<String>()
+        DnevnikRuApi.loadDiary(today) { path ->
+            requested += path
+            if (path == "users/me/context") {
+                server(path).replace(
+                    "\"personId\":100,", "\"personId\":100,\"roles\":[\"EduStudent\"],"
+                )
+            } else server(path)
+        }
+        // Ученику не запрашиваем детей — его personId уже подходит
+        assertFalse(requested.any { it == "users/me/children" })
+        assertTrue(requested.any { it.startsWith("persons/100/") })
+    }
+
+    @Test
+    fun wrappedLessonLogFormatIsUnwrapped() {
+        val server = fakeServer()
+        val requested = mutableListOf<String>()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            requested += path
+            if ("/lesson-log-entries?" in path) {
+                """{"logEntries":[{"lesson":501,"status":"Ill"},{"lesson_str":"600","status":"Absent"}],
+                    "lessons":[{"id":600,"date":"2026-10-05T00:00:00","number":3,
+                        "subject":{"id":3,"name":"Без оценок"}}]}"""
+            } else server(path)
+        }
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
+        assertEquals(2, diary.attendance!!.totalAbsenceLessons)
+        assertEquals(1, diary.attendance.excusedAbsences)
+        assertEquals(1, diary.attendance.unexcusedAbsences)
+        assertEquals(listOf("2026-12-01", "2026-10-05"), diary.attendance.days.map { it.rawDate })
+        // Урок из ответа взят из кеша, без отдельного запроса lessons/600
+        assertFalse(requested.any { it == "lessons/600" })
+    }
+
+    @Test
     fun unexpectedScheduleFormatIsReported() {
         val server = fakeServer()
         val diary = DnevnikRuApi.loadDiary(today) { if ("/schedules?" in it) "{}" else server(it) }
