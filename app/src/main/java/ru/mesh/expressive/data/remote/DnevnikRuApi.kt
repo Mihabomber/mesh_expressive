@@ -1,13 +1,40 @@
 package ru.mesh.expressive.data.remote
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import ru.mesh.expressive.data.model.AttendanceDayRecord
+import ru.mesh.expressive.data.model.AttendanceSummary
+import ru.mesh.expressive.data.model.AttendanceType
+import ru.mesh.expressive.data.model.HomeworkItem
+import ru.mesh.expressive.data.model.LessonScheduleItem
 import ru.mesh.expressive.data.model.MarkItem
+import ru.mesh.expressive.data.model.MissedLessonItem
 import ru.mesh.expressive.data.model.StudentProfile
 import ru.mesh.expressive.data.model.SubjectSummary
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-data class DnevnikRuDiary(val profile: StudentProfile, val subjects: List<SubjectSummary>)
+/** Данные дневника. null в расписании, домашке или пропусках: этот раздел загрузить не удалось. */
+data class DnevnikRuDiary(
+    val profile: StudentProfile,
+    val subjects: List<SubjectSummary>,
+    val schedule: Map<String, List<LessonScheduleItem>>?,
+    val homework: List<HomeworkItem>?,
+    val attendance: AttendanceSummary?,
+    val session: DnevnikRuSession,
+    val warnings: List<String>
+)
+
+/** То, что нужно для догрузки расписания за другие даты. */
+data class DnevnikRuSession(
+    val personId: String,
+    val groupId: String,
+    val subjectNames: Map<String, String>,
+    val marksByLesson: Map<String, List<MarkItem>>
+)
 
 class DnevnikRuHttpException(val code: Int, val body: String) : Exception("HTTP $code") {
     /** Токен просрочен или выдан без нужных прав: нужно войти заново. */
@@ -23,19 +50,56 @@ object DnevnikRuApi {
     const val AUTH_URL = "https://login.dnevnik.ru/oauth2?response_type=token" +
         "&client_id=b8006d75-70a9-4291-885c-13d8511bb2ae&scope=$SCOPE"
 
-    private fun JsonObject.string(name: String): String =
-        get(name)?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+    const val ATTENDANCE_ID_PREFIX = "att_"
+    private const val SCHEDULE_DAYS_AROUND = 14L
+    private const val MAX_LESSON_LOOKUPS = 150
+    private val readableDate = DateTimeFormatter.ofPattern("d MMMM", Locale("ru"))
+    private val weekDay = DateTimeFormatter.ofPattern("EEEE", Locale("ru"))
+    private val timeRegex = Regex("""\d{1,2}:\d{2}""")
 
-    private fun JsonObject.firstObject(name: String): JsonObject? =
-        get(name)?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()?.asJsonObject
+    // Разбор намеренно терпимый: отсутствующее или неожиданное поле не должно ронять загрузку
+    private fun JsonElement?.obj(): JsonObject? = this?.takeIf { it.isJsonObject }?.asJsonObject
+
+    private fun JsonObject.string(name: String): String =
+        get(name)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+
+    private fun JsonObject.array(name: String): JsonArray =
+        get(name)?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+
+    private fun JsonObject.objects(name: String): List<JsonObject> = array(name).mapNotNull { it.obj() }
+
+    private fun JsonObject.firstObject(name: String): JsonObject? = objects(name).firstOrNull()
 
     /** id_str сохраняет длинные идентификаторы без потерь. */
     private fun JsonObject.id(): String = string("id_str").ifEmpty { string("id") }
 
-    /** Профиль и оценки с начала учебного года. [get] получает путь относительно /v2/. */
+    /** Ссылка на объект: "lesson_str", "lesson": 1 или "lesson": {"id": 1}. */
+    private fun JsonObject.ref(vararg names: String): String {
+        for (name in names) {
+            val value = string("${name}_str").ifEmpty { string(name) }
+                .ifEmpty { get(name).obj()?.id().orEmpty() }
+            if (value.isNotEmpty() && value != "0") return value
+        }
+        return ""
+    }
+
+    private fun isoDate(raw: String): LocalDate? =
+        runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+
+    private fun readable(date: LocalDate, today: LocalDate): String = when (date) {
+        today -> "Сегодня"
+        today.plusDays(1) -> "Завтра"
+        else -> date.format(readableDate)
+    }
+
+    private fun parseArray(body: String): List<JsonObject> =
+        JsonParser.parseString(body).asJsonArray.mapNotNull { it.obj() }
+
+    /** Профиль, оценки с начала года, расписание, домашка и пропуски. [get] получает путь после /v2/. */
     fun loadDiary(
         today: LocalDate,
         pause: () -> Unit = {},
+        lessonCache: MutableMap<String, String> = mutableMapOf(),
         get: (String) -> String
     ): DnevnikRuDiary {
         val context = JsonParser.parseString(get("users/me/context")).asJsonObject
@@ -44,6 +108,8 @@ object DnevnikRuApi {
         check(personId.isNotEmpty() && group != null) {
             "В аккаунте нет класса. Нужен аккаунт ученика."
         }
+        val groupId = group.id()
+        val school = context.firstObject("schools")
         val className = group.string("name")
         val profile = StudentProfile(
             id = personId,
@@ -53,56 +119,408 @@ object DnevnikRuApi {
             lastName = context.string("lastName"),
             middleName = context.string("middleName"),
             className = className,
-            schoolName = context.firstObject("schools")?.string("name").orEmpty()
+            schoolName = school?.string("name").orEmpty()
         )
 
         val startYear = if (today.monthValue >= 9) today.year else today.year - 1
         val from = LocalDate.of(startYear, 9, 1)
-        val subjects = JsonParser.parseString(get("edu-groups/${group.id()}/subjects")).asJsonArray
-        val summaries = subjects.mapNotNull { element ->
-            val subject = element.asJsonObject
-            val name = subject.string("name")
-            val subjectId = subject.id()
-            val numericSubjectId = subjectId.toLongOrNull() ?: 0L
+        val subjectNames = LinkedHashMap<String, String>()
+        parseArray(get("edu-groups/$groupId/subjects")).forEach {
+            subjectNames[it.id()] = it.string("name")
+        }
+
+        val marksBySubject = LinkedHashMap<String, MutableList<MarkItem>>()
+        val marksByLesson = mutableMapOf<String, MutableList<MarkItem>>()
+        for ((subjectId, name) in subjectNames) {
             pause()
-            val body = get("persons/$personId/subjects/$subjectId/marks/$from/$today")
-            val marks = JsonParser.parseString(body).asJsonArray.mapIndexed { index, item ->
-                val mark = item.asJsonObject
-                val raw = mark.string("value").trim()
-                val date = mark.string("date")
-                MarkItem(
-                    id = mark.id().ifEmpty { "dnevnik_${subjectId}_${date}_$index" },
-                    subject = name,
-                    subjectId = numericSubjectId,
-                    // Нечисловые отметки (зачёт и т. п.) не участвуют в среднем балле
-                    value = numericValue(raw),
-                    rawValue = raw,
-                    date = date.take(10),
-                    createdAt = date.ifEmpty { null }
-                )
-            }.sortedByDescending { it.createdAt }
-            if (marks.isEmpty()) return@mapNotNull null
+            parseArray(get("persons/$personId/subjects/$subjectId/marks/$from/$today"))
+                .forEachIndexed { index, mark ->
+                    val raw = mark.string("value").trim().ifEmpty { mark.string("textValue").trim() }
+                    if (raw.isEmpty()) return@forEachIndexed
+                    val date = mark.string("date")
+                    val item = MarkItem(
+                        id = mark.id().ifEmpty { "dnevnik_${subjectId}_${date}_$index" },
+                        subject = name,
+                        subjectId = subjectId.toLongOrNull() ?: 0L,
+                        // Нечисловые отметки (зачёт и т. п.) не участвуют в среднем балле
+                        value = numericValue(raw),
+                        rawValue = raw,
+                        date = date.take(10),
+                        createdAt = date.ifEmpty { null }
+                    )
+                    marksBySubject.getOrPut(name) { mutableListOf() }.add(item)
+                    val lessonId = mark.ref("lesson", "lessonId")
+                    if (lessonId.isNotEmpty()) marksByLesson.getOrPut(lessonId) { mutableListOf() }.add(item)
+                }
+        }
+
+        val session = DnevnikRuSession(personId, groupId, subjectNames, marksByLesson)
+        val warnings = mutableListOf<String>()
+        fun <T> optional(title: String, block: () -> T): T? = try {
+            block()
+        } catch (e: Exception) {
+            warnings += "$title: ${shortError(e)}"
+            null
+        }
+
+        val week = optional("Расписание") {
+            loadSchedule(
+                session, today.minusDays(SCHEDULE_DAYS_AROUND), today.plusDays(SCHEDULE_DAYS_AROUND),
+                today, pause, get
+            )
+        }
+
+        val schoolId = school?.id().orEmpty()
+        val direct = optional("Домашние задания") {
+            check(schoolId.isNotEmpty()) { "в аккаунте не указана школа" }
+            loadHomework(
+                session, schoolId, today.minusDays(SCHEDULE_DAYS_AROUND),
+                today.plusDays(SCHEDULE_DAYS_AROUND), today, get
+            )
+        }
+        val homework = if (direct == null && week == null) null else {
+            val merged = (direct.orEmpty() + week?.homework.orEmpty()).distinctBy { it.id }
+            sortHomework(merged, today)
+        }
+
+        val attendanceMarks = optional("Пропуски") {
+            loadAttendance(session, from, today, week?.lessons.orEmpty(), lessonCache, pause, get)
+        }
+        attendanceMarks?.forEach { entry ->
+            marksBySubject.getOrPut(entry.mark.subject) { mutableListOf() }.add(entry.mark)
+        }
+
+        val summaries = marksBySubject.map { (name, marks) ->
             val numbers = marks.map { it.value }.filter { it in 2..5 }
             SubjectSummary(
                 subject = name,
-                subjectId = numericSubjectId,
+                subjectId = marks.first().subjectId,
                 averageMark = if (numbers.isEmpty()) 0.0 else numbers.average(),
-                marks = marks,
+                marks = marks.sortedByDescending { it.createdAt ?: it.date },
                 teacher = ""
             )
         }.sortedBy { it.subject }
-        return DnevnikRuDiary(profile, summaries)
+
+        return DnevnikRuDiary(
+            profile = profile,
+            subjects = summaries,
+            schedule = week?.days,
+            homework = homework,
+            attendance = attendanceMarks?.let { buildAttendance(it, today) },
+            session = session,
+            warnings = warnings
+        )
+    }
+
+    data class Schedule(
+        val days: Map<String, List<LessonScheduleItem>>,
+        val homework: List<HomeworkItem>,
+        val lessons: Map<String, LessonScheduleItem>
+    )
+
+    fun loadSchedule(
+        session: DnevnikRuSession,
+        from: LocalDate,
+        to: LocalDate,
+        today: LocalDate,
+        pause: () -> Unit = {},
+        get: (String) -> String
+    ): Schedule {
+        val days = sortedMapOf<String, MutableMap<String, LessonScheduleItem>>()
+        val homework = LinkedHashMap<String, HomeworkItem>()
+        var start = from
+        while (!start.isAfter(to)) {
+            val end = minOf(start.plusDays(7), to)
+            pause()
+            val root = JsonParser.parseString(
+                get("persons/${session.personId}/groups/${session.groupId}/schedules?startDate=$start&endDate=$end")
+            ).asJsonObject
+            check(root.get("days")?.isJsonArray == true) { "неожиданный формат ответа" }
+            for (day in root.objects("days")) {
+                val date = isoDate(day.string("date")) ?: continue
+                val names = session.subjectNames +
+                    day.objects("subjects").associate { it.id() to it.string("name") }
+                val teachers = day.objects("teachers").associate { entry ->
+                    val person = entry.get("person").obj() ?: entry
+                    val name = person.string("shortName").ifEmpty {
+                        listOf(person.string("lastName"), person.string("firstName"), person.string("middleName"))
+                            .filter { it.isNotBlank() }.joinToString(" ")
+                    }
+                    entry.id().ifEmpty { person.id() } to name
+                }
+                val logs = day.objects("logEntries")
+                    .filter { it.ref("person", "personId").let { id -> id.isEmpty() || id == session.personId } }
+                    .associate { it.ref("lesson", "lessonId") to it.string("status") }
+                val dayHomework = day.objects("homeworks")
+                val dayLessons = days.getOrPut(date.toString()) { linkedMapOf() }
+
+                for (lesson in day.objects("lessons")) {
+                    val lessonId = lesson.id()
+                    val subjectId = lesson.ref("subjectId", "subject")
+                    val times = timeRegex.findAll(lesson.string("hours"))
+                        .map { it.value.padStart(5, '0') }.toList()
+                    val teacherId = lesson.array("teachers").firstOrNull()
+                        ?.let { if (it.isJsonPrimitive) it.asString else it.obj()?.id() }
+                    val marks = session.marksByLesson[lessonId].orEmpty()
+                    val main = marks.firstOrNull()
+                    val texts = dayHomework
+                        .filter { it.ref("lesson", "lessonId") == lessonId }
+                        .map { it.string("text").trim() }.filter { it.isNotEmpty() }
+                    val status = logs[lessonId]
+                    dayLessons[lessonId] = LessonScheduleItem(
+                        id = lessonId,
+                        subject = names[subjectId].orEmpty().ifEmpty { "Урок" },
+                        subjectId = subjectId.toLongOrNull() ?: 0L,
+                        date = date.toString(),
+                        lessonNumber = lesson.string("number").toIntOrNull() ?: 0,
+                        startTime = times.getOrElse(0) { "" },
+                        endTime = times.getOrElse(1) { "" },
+                        room = lesson.string("place"),
+                        teacherName = teachers[teacherId].orEmpty(),
+                        isCanceled = lesson.string("status").startsWith("Cancel", ignoreCase = true),
+                        attendanceStatus = when (status) {
+                            "Absent" -> AttendanceType.ABSENT_UNEXCUSED
+                            "Ill" -> AttendanceType.ABSENT_ILLNESS
+                            "Pass" -> AttendanceType.ABSENT_EXCUSED
+                            "Late" -> AttendanceType.LATE
+                            else -> AttendanceType.PRESENT
+                        },
+                        mark = main?.value?.takeIf { it > 0 },
+                        rawMark = main?.rawValue,
+                        markId = main?.id?.toLongOrNull(),
+                        markCreatedAt = main?.createdAt,
+                        marks = marks,
+                        homework = texts.joinToString("\n").ifEmpty { null },
+                        topic = lesson.string("title").ifEmpty { null }
+                    )
+                }
+                for (work in dayHomework) {
+                    val item = homeworkItem(work, names, today, fallbackDate = date) ?: continue
+                    homework[item.id] = item
+                }
+            }
+            if (end == to) break
+            start = end
+        }
+        val sorted = days.mapValues { (_, lessons) ->
+            lessons.values.sortedWith(compareBy({ it.lessonNumber }, { it.startTime }))
+        }
+        return Schedule(
+            days = sorted,
+            homework = homework.values.toList(),
+            lessons = sorted.values.flatten().associateBy { it.id }
+        )
+    }
+
+    private fun homeworkItem(
+        work: JsonObject,
+        subjectNames: Map<String, String>,
+        today: LocalDate,
+        fallbackDate: LocalDate?
+    ): HomeworkItem? {
+        val text = work.string("text").trim()
+        val id = work.id()
+        if (text.isEmpty() || id.isEmpty()) return null
+        // targetDate: к какому дню задано
+        val due = isoDate(work.string("targetDate"))?.takeIf { it.year > 2000 } ?: fallbackDate ?: return null
+        val subjectId = work.ref("subjectId", "subject")
+        val assigned = isoDate(work.string("sentDate").ifEmpty { work.string("createdDate") })
+            ?.takeIf { it.year > 2000 }
+        return HomeworkItem(
+            id = id,
+            lessonId = work.ref("lesson", "lessonId").toLongOrNull(),
+            subject = subjectNames[subjectId].orEmpty().ifEmpty { "Предмет не указан" },
+            subjectId = subjectId.toLongOrNull() ?: 0L,
+            description = text,
+            date = assigned?.let { readable(it, today) }.orEmpty(),
+            dueDate = readable(due, today),
+            rawDueDate = due.toString(),
+            rawTargetDate = due.toString(),
+            targetDate = readable(due, today),
+            assignedDate = assigned?.toString().orEmpty()
+        )
+    }
+
+    private fun loadHomework(
+        session: DnevnikRuSession,
+        schoolId: String,
+        from: LocalDate,
+        to: LocalDate,
+        today: LocalDate,
+        get: (String) -> String
+    ): List<HomeworkItem> {
+        val root = JsonParser.parseString(
+            get("persons/${session.personId}/school/$schoolId/homeworks?startDate=$from&endDate=$to")
+        )
+        val body = root.obj()
+        check(root.isJsonArray || body?.get("works")?.isJsonArray == true) { "неожиданный формат ответа" }
+        val works = body?.objects("works") ?: root.asJsonArray.mapNotNull { it.obj() }
+        val names = session.subjectNames +
+            body?.objects("subjects").orEmpty().associate { it.id() to it.string("name") }
+        val lessonDates = body?.objects("lessons").orEmpty().associate { it.id() to isoDate(it.string("date")) }
+        return works.mapNotNull {
+            homeworkItem(it, names, today, lessonDates[it.ref("lesson", "lessonId")])
+        }
+    }
+
+    /** Сначала предстоящие задания по возрастанию даты, затем прошедшие от новых к старым. */
+    private fun sortHomework(items: List<HomeworkItem>, today: LocalDate): List<HomeworkItem> {
+        val (upcoming, past) = items.partition { it.rawDueDate >= today.toString() }
+        return upcoming.sortedBy { it.rawDueDate } + past.sortedByDescending { it.rawDueDate }
+    }
+
+    data class AttendanceMark(
+        val mark: MarkItem,
+        val status: String,
+        val lessonNumber: Int,
+        val time: String
+    )
+
+    private fun loadAttendance(
+        session: DnevnikRuSession,
+        from: LocalDate,
+        today: LocalDate,
+        knownLessons: Map<String, LessonScheduleItem>,
+        lessonCache: MutableMap<String, String>,
+        pause: () -> Unit,
+        get: (String) -> String
+    ): List<AttendanceMark> {
+        val entries = parseArray(
+            get("persons/${session.personId}/lesson-log-entries?startDate=$from&endDate=$today")
+        )
+        var lookups = 0
+        return entries.mapNotNull { entry ->
+            val status = entry.string("status")
+            val letter = when (status) {
+                "Absent" -> "Н"
+                "Ill" -> "Б"
+                "Pass" -> "П"
+                "Late" -> "Оп"
+                else -> return@mapNotNull null
+            }
+            val lessonId = entry.ref("lesson", "lessonId")
+            if (lessonId.isEmpty()) return@mapNotNull null
+            var subject: String
+            var subjectId: Long
+            var date: String
+            val number: Int
+            var time = ""
+            val known = knownLessons[lessonId]
+            if (known != null) {
+                subject = known.subject
+                subjectId = known.subjectId
+                date = known.date
+                number = known.lessonNumber
+                time = known.startTime
+            } else {
+                // Урок вне загруженного расписания: запрашиваем его отдельно
+                val body = lessonCache[lessonId] ?: run {
+                    if (lookups++ >= MAX_LESSON_LOOKUPS) return@mapNotNull null
+                    pause()
+                    get("lessons/$lessonId").also { lessonCache[lessonId] = it }
+                }
+                val lesson = JsonParser.parseString(body).asJsonObject
+                val nested = lesson.get("subject").obj()
+                val id = nested?.id()?.ifEmpty { null } ?: lesson.ref("subjectId")
+                subject = nested?.string("name").orEmpty().ifEmpty { session.subjectNames[id].orEmpty() }
+                subjectId = id.toLongOrNull() ?: 0L
+                date = lesson.string("date").take(10)
+                number = lesson.string("number").toIntOrNull() ?: 0
+            }
+            if (subject.isEmpty() || isoDate(date) == null) return@mapNotNull null
+            AttendanceMark(
+                mark = MarkItem(
+                    id = "$ATTENDANCE_ID_PREFIX$lessonId",
+                    subject = subject,
+                    subjectId = subjectId,
+                    value = 0,
+                    rawValue = letter,
+                    date = date,
+                    createdAt = date,
+                    controlFormName = statusTitle(status),
+                    comment = entry.string("comment").ifEmpty { null }
+                ),
+                status = status,
+                lessonNumber = number,
+                time = time
+            )
+        }
+    }
+
+    private fun statusTitle(status: String): String = when (status) {
+        "Absent" -> "Пропуск"
+        "Ill" -> "Пропуск по болезни"
+        "Pass" -> "Пропуск по уважительной причине"
+        else -> "Опоздание"
+    }
+
+    /** Опоздания видны в оценках, но пропусками не считаются. */
+    private fun buildAttendance(entries: List<AttendanceMark>, today: LocalDate): AttendanceSummary {
+        val missed = entries.filter { it.status != "Late" }
+        val days = missed.groupBy { it.mark.date }.toSortedMap(reverseOrder()).map { (raw, items) ->
+            val date = LocalDate.parse(raw)
+            AttendanceDayRecord(
+                rawDate = raw,
+                dateFormatted = date.format(readableDate),
+                dayOfWeek = date.format(weekDay),
+                isToday = date == today,
+                missedLessons = items.sortedBy { it.lessonNumber }.map {
+                    MissedLessonItem(
+                        lessonNumber = it.lessonNumber,
+                        subjectName = it.mark.subject,
+                        timeStr = it.time,
+                        reason = statusTitle(it.status),
+                        description = it.mark.comment.orEmpty(),
+                        isExcused = it.status != "Absent"
+                    )
+                },
+                hasIllness = items.any { it.status == "Ill" },
+                isExcused = items.none { it.status == "Absent" },
+                summary = "Пропущено уроков: ${items.size}"
+            )
+        }
+        return AttendanceSummary(
+            excusedAbsences = missed.count { it.status != "Absent" },
+            unexcusedAbsences = missed.count { it.status == "Absent" },
+            illnessAbsences = missed.count { it.status == "Ill" },
+            totalAbsenceLessons = missed.size,
+            days = days
+        )
+    }
+
+    /**
+     * Оценки и зачёты за последние [days] дней, новые сверху. Время выставления API здесь не
+     * используется: порядок по дате оценки, внутри даты по номеру записи.
+     */
+    fun recentMarks(subjects: List<SubjectSummary>, today: LocalDate, days: Long = 14): List<MarkItem> {
+        val oldest = today.minusDays(days - 1).toString()
+        return subjects.flatMap { it.marks }
+            .filter { !it.id.startsWith(ATTENDANCE_ID_PREFIX) && it.date >= oldest && it.date <= today.toString() }
+            .sortedWith(
+                compareByDescending<MarkItem> { it.createdAt ?: it.date }
+                    .thenByDescending { it.id.toLongOrNull() ?: 0L }
+            )
     }
 
     /** "5", "5-", "4+" считаются числом; "10", "Зач" и прочее дают 0. */
     internal fun numericValue(raw: String): Int =
         raw.trimEnd('+', '-').toIntOrNull()?.takeIf { it in 1..5 } ?: 0
 
+    /** Короткая причина для необязательного раздела, с типом ошибки сервера. */
+    private fun shortError(e: Throwable): String = when (e) {
+        is DnevnikRuHttpException -> {
+            val type = runCatching { JsonParser.parseString(e.body).asJsonObject.string("type") }.getOrDefault("")
+            "ошибка ${e.code} $type".trim()
+        }
+        is java.io.IOException -> "нет связи"
+        else -> "не удалось разобрать ответ"
+    }
+
     fun errorMessage(e: Throwable): String = when {
         e is DnevnikRuHttpException && e.needsLogin ->
             "Дневник.ру не дал доступ. Войдите заново и разрешите запрошенные права."
-        e is DnevnikRuHttpException -> "Не удалось обновить оценки: ошибка Дневник.ру ${e.code}."
-        e is java.io.IOException -> "Не удалось обновить оценки: нет связи с Дневник.ру."
+        e is DnevnikRuHttpException -> "Не удалось обновить дневник: ошибка Дневник.ру ${e.code}."
+        e is java.io.IOException -> "Не удалось обновить дневник: нет связи с Дневник.ру."
         e is IllegalStateException && !e.message.isNullOrBlank() -> e.message!!
         else -> "Не удалось разобрать ответ Дневник.ру."
     }

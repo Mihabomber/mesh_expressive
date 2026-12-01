@@ -546,159 +546,161 @@ fun LessonDetailBottomSheet(viewModel: MeshMainViewModel) {
                     )
                 }
 
-                // Student Work Photo Attachment Card
-                Spacer(modifier = Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ExpressiveSheetCardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Rounded.AddAPhoto,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Фото работы к уроку",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (isUploadingWorkPhoto) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            }
-                        }
-
-                        val uploadedForLesson = uploadedWorkPhotosMap[
-                            lesson.id.replace("ev_", "").substringBefore("_").toLongOrNull()
-                        ].orEmpty()
-                        if (uploadedForLesson.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            uploadedForLesson.forEach { fileName ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(vertical = 2.dp)
-                                ) {
+                if (!ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+                    // Student Work Photo Attachment Card
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ExpressiveSheetCardShape,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        Icons.Rounded.CheckCircle,
+                                        Icons.Rounded.AddAPhoto,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = ScoreGreen
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = fileName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        text = "Фото работы к уроку",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (isUploadingWorkPhoto) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
                                     )
                                 }
                             }
-                        }
 
-                        if (!workPhotoUploadError.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = workPhotoUploadError!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    photoPickerLauncher.launch(
-                                        androidx.activity.result.PickVisualMediaRequest(
-                                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                            val uploadedForLesson = uploadedWorkPhotosMap[
+                                lesson.id.replace("ev_", "").substringBefore("_").toLongOrNull()
+                            ].orEmpty()
+                            if (uploadedForLesson.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                uploadedForLesson.forEach { fileName ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = ScoreGreen
                                         )
-                                    )
-                                },
-                                enabled = !isUploadingWorkPhoto,
-                                shape = PillShape,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.PhotoLibrary,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (isUploadingWorkPhoto) "Загрузка..." else "Прикрепить фото")
-                            }
-
-                            ExpressiveIconButton(
-                                tooltipText = "Сделать фото",
-                                onClick = {
-                                    val tempFile = java.io.File(
-                                        context.cacheDir,
-                                        "IMG_${System.currentTimeMillis()}.jpg"
-                                    )
-                                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        tempFile
-                                    )
-                                    pendingCameraUriStr = uri.toString()
-                                    android.util.Log.d("MeshWorkPhoto", "Launching camera: uri=$uri")
-                                    cameraLauncher.launch(uri)
-                                },
-                                enabled = !isUploadingWorkPhoto,
-                                shape = RoundedCornerShape(16.dp),
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.CameraAlt,
-                                    contentDescription = "Сделать фото",
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            ExpressiveIconButton(
-                                tooltipText = "Ломанный файл",
-                                onClick = {
-                                    val lessonId = lesson.id.replace("ev_", "").substringBefore("_").toLongOrNull()
-                                    if (lessonId != null) {
-                                        val brokenUri = ru.mesh.expressive.util.FakeCameraJpegGenerator
-                                            .createBrokenCameraJpegUri(context)
-                                        viewModel.uploadLessonWorkPhoto(lessonId, brokenUri, context)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = fileName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
-                                },
-                                enabled = !isUploadingWorkPhoto,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.size(48.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                                ),
-                                contentColor = MaterialTheme.colorScheme.error
-                            ) {
-                                Icon(
-                                    Icons.Rounded.BrokenImage,
-                                    contentDescription = "Ломанный файл",
-                                    modifier = Modifier.size(20.dp)
+                                }
+                            }
+
+                            if (!workPhotoUploadError.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = workPhotoUploadError!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
                                 )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            androidx.activity.result.PickVisualMediaRequest(
+                                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                                            )
+                                        )
+                                    },
+                                    enabled = !isUploadingWorkPhoto,
+                                    shape = PillShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PhotoLibrary,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(if (isUploadingWorkPhoto) "Загрузка..." else "Прикрепить фото")
+                                }
+
+                                ExpressiveIconButton(
+                                    tooltipText = "Сделать фото",
+                                    onClick = {
+                                        val tempFile = java.io.File(
+                                            context.cacheDir,
+                                            "IMG_${System.currentTimeMillis()}.jpg"
+                                        )
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            tempFile
+                                        )
+                                        pendingCameraUriStr = uri.toString()
+                                        android.util.Log.d("MeshWorkPhoto", "Launching camera: uri=$uri")
+                                        cameraLauncher.launch(uri)
+                                    },
+                                    enabled = !isUploadingWorkPhoto,
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.CameraAlt,
+                                        contentDescription = "Сделать фото",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                ExpressiveIconButton(
+                                    tooltipText = "Ломанный файл",
+                                    onClick = {
+                                        val lessonId = lesson.id.replace("ev_", "").substringBefore("_").toLongOrNull()
+                                        if (lessonId != null) {
+                                            val brokenUri = ru.mesh.expressive.util.FakeCameraJpegGenerator
+                                                .createBrokenCameraJpegUri(context)
+                                            viewModel.uploadLessonWorkPhoto(lessonId, brokenUri, context)
+                                        }
+                                    },
+                                    enabled = !isUploadingWorkPhoto,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.size(48.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                                    ),
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.BrokenImage,
+                                        contentDescription = "Ломанный файл",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1515,263 +1517,265 @@ fun MarkDetailBottomSheet(viewModel: MeshMainViewModel) {
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Class Results Section (Оценки класса за эту работу)
-                val serverDistributions = detailedMark?.classResults?.marksDistributions.orEmpty()
-                val fallbackDistributions = remember(serverDistributions, ranks) {
-                    if (serverDistributions.isNotEmpty() || ranks.isEmpty()) emptyList()
-                    else {
-                        val counts = ranks.mapNotNull { r ->
-                            val m = if (r.lessonMark in 2..5) r.lessonMark else kotlin.math.round(r.averageMark).toInt()
-                            if (m in 2..5) m else null
-                        }.groupingBy { it }.eachCount()
-                        val total = counts.values.sum().coerceAtLeast(1)
-                        counts.entries.sortedByDescending { it.key }.map { (markVal, cnt) ->
-                            ru.mesh.expressive.data.model.ClassMarksDistributionDTO(
-                                percentageOfStudents = (cnt * 100.0 / total).toInt(),
-                                numberOfStudents = cnt,
-                                markValue = ru.mesh.expressive.data.model.DistributionMarkValueDTO(five = markVal)
-                            )
+                if (!ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+                    // Class Results Section (Оценки класса за эту работу)
+                    val serverDistributions = detailedMark?.classResults?.marksDistributions.orEmpty()
+                    val fallbackDistributions = remember(serverDistributions, ranks) {
+                        if (serverDistributions.isNotEmpty() || ranks.isEmpty()) emptyList()
+                        else {
+                            val counts = ranks.mapNotNull { r ->
+                                val m = if (r.lessonMark in 2..5) r.lessonMark else kotlin.math.round(r.averageMark).toInt()
+                                if (m in 2..5) m else null
+                            }.groupingBy { it }.eachCount()
+                            val total = counts.values.sum().coerceAtLeast(1)
+                            counts.entries.sortedByDescending { it.key }.map { (markVal, cnt) ->
+                                ru.mesh.expressive.data.model.ClassMarksDistributionDTO(
+                                    percentageOfStudents = (cnt * 100.0 / total).toInt(),
+                                    numberOfStudents = cnt,
+                                    markValue = ru.mesh.expressive.data.model.DistributionMarkValueDTO(five = markVal)
+                                )
+                            }
                         }
                     }
-                }
-                val distributions = if (serverDistributions.isNotEmpty()) serverDistributions else fallbackDistributions
-                val totalStudents = if (serverDistributions.isNotEmpty()) {
-                    detailedMark?.classResults?.totalStudents ?: distributions.sumOf { it.numberOfStudents ?: 0 }
-                } else {
-                    distributions.sumOf { it.numberOfStudents ?: 0 }
-                }
+                    val distributions = if (serverDistributions.isNotEmpty()) serverDistributions else fallbackDistributions
+                    val totalStudents = if (serverDistributions.isNotEmpty()) {
+                        detailedMark?.classResults?.totalStudents ?: distributions.sumOf { it.numberOfStudents ?: 0 }
+                    } else {
+                        distributions.sumOf { it.numberOfStudents ?: 0 }
+                    }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (distributions.isNotEmpty()) "Оценки класса за работу" else "Рейтинг класса за урок",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (distributions.isNotEmpty() && totalStudents > 0) {
-                        Surface(
-                            shape = PillShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (distributions.isNotEmpty()) "Оценки класса за работу" else "Рейтинг класса за урок",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (distributions.isNotEmpty() && totalStudents > 0) {
+                            Surface(
+                                shape = PillShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "$totalStudents ${if (totalStudents % 10 == 1 && totalStudents % 100 != 11) "оценка" else "оценок"}",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else if (ranks.isNotEmpty()) {
+                            Surface(
+                                shape = PillShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "${ranks.size} уч.",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (isDetailedLoading || isRanksLoading) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "$totalStudents ${if (totalStudents % 10 == 1 && totalStudents % 100 != 11) "оценка" else "оценок"}",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(32.dp),
+                                color = MaterialTheme.colorScheme.primary
                             )
+                        }
+                    } else if (distributions.isNotEmpty()) {
+                        // Official class mark distribution (сегментированная группа M3 Expressive)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val sortedDist = distributions.sortedByDescending { it.markValue?.five ?: 0 }
+                            sortedDist.forEachIndexed { idx, dist ->
+                                val markVal = dist.markValue?.five ?: 0
+                                val count = dist.numberOfStudents ?: 0
+                                val pct = (dist.percentageOfStudents ?: 0).toFloat()
+                                val isMyGrade = myMarkNumeric != null && myMarkNumeric == markVal
+
+                                val (gradeBg, gradeFg) = when (markVal) {
+                                    5 -> (if (isDark) ScoreGreenContainerDark else ScoreGreenContainerLight) to (if (isDark) ScoreGreenDark else ScoreGreenLight)
+                                    4 -> (if (isDark) ScoreBlueContainerDark else ScoreBlueContainerLight) to (if (isDark) ScoreBlueDark else ScoreBlueLight)
+                                    3 -> (if (isDark) ScoreOrangeContainerDark else ScoreOrangeContainerLight) to (if (isDark) ScoreOrangeDark else ScoreOrangeLight)
+                                    else -> (if (isDark) ScoreRedContainerDark else ScoreRedContainerLight) to (if (isDark) ScoreRedDark else ScoreRedLight)
+                                }
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = expressiveSheetSegmentShape(idx, sortedDist.size),
+                                    color = if (isMyGrade) {
+                                        if (isDark) gradeBg.copy(alpha = 0.45f) else gradeBg.copy(alpha = 0.35f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = gradeBg,
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = "$markVal",
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = gradeFg
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = "$count ${if (count % 10 == 1 && count % 100 != 11) "ученик" else if (count % 10 in 2..4 && (count % 100 !in 12..14)) "ученика" else "учеников"}",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (isMyGrade) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Surface(
+                                                        shape = PillShape,
+                                                        color = gradeFg
+                                                    ) {
+                                                        Text(
+                                                            text = "Ваша оценка",
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (isDark) Color(0xFF1B1B1F) else Color.White
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            Text(
+                                                text = "${pct.toInt()}%",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = gradeFg
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        LinearProgressIndicator(
+                                            progress = { (pct / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(CircleShape),
+                                            color = gradeFg,
+                                            trackColor = if (isDark) Color(0xFF2B2930) else MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     } else if (ranks.isNotEmpty()) {
-                        Surface(
-                            shape = PillShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = "${ranks.size} уч.",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (isDetailedLoading || isRanksLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                } else if (distributions.isNotEmpty()) {
-                    // Official class mark distribution (сегментированная группа M3 Expressive)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val sortedDist = distributions.sortedByDescending { it.markValue?.five ?: 0 }
-                        sortedDist.forEachIndexed { idx, dist ->
-                            val markVal = dist.markValue?.five ?: 0
-                            val count = dist.numberOfStudents ?: 0
-                            val pct = (dist.percentageOfStudents ?: 0).toFloat()
-                            val isMyGrade = myMarkNumeric != null && myMarkNumeric == markVal
-
-                            val (gradeBg, gradeFg) = when (markVal) {
-                                5 -> (if (isDark) ScoreGreenContainerDark else ScoreGreenContainerLight) to (if (isDark) ScoreGreenDark else ScoreGreenLight)
-                                4 -> (if (isDark) ScoreBlueContainerDark else ScoreBlueContainerLight) to (if (isDark) ScoreBlueDark else ScoreBlueLight)
-                                3 -> (if (isDark) ScoreOrangeContainerDark else ScoreOrangeContainerLight) to (if (isDark) ScoreOrangeDark else ScoreOrangeLight)
-                                else -> (if (isDark) ScoreRedContainerDark else ScoreRedContainerLight) to (if (isDark) ScoreRedDark else ScoreRedLight)
-                            }
-
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = expressiveSheetSegmentShape(idx, sortedDist.size),
-                                color = if (isMyGrade) {
-                                    if (isDark) gradeBg.copy(alpha = 0.45f) else gradeBg.copy(alpha = 0.35f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                        // Fallback to classmates academic ranking without fake lesson marks
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            ranks.forEachIndexed { idx, item ->
+                                val isMe = item.isCurrentUser
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = expressiveSheetSegmentShape(idx, ranks.size),
+                                    color = if (isMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Surface(
                                                 shape = CircleShape,
-                                                color = gradeBg,
-                                                modifier = Modifier.size(34.dp)
+                                                color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                                modifier = Modifier.size(24.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Text(
-                                                        text = "$markVal",
-                                                        style = MaterialTheme.typography.labelLarge,
+                                                        text = "${item.rankPlace}",
+                                                        style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = gradeFg
+                                                        color = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
                                             }
                                             Spacer(modifier = Modifier.width(10.dp))
-                                            Text(
-                                                text = "$count ${if (count % 10 == 1 && count % 100 != 11) "ученик" else if (count % 10 in 2..4 && (count % 100 !in 12..14)) "ученика" else "учеников"}",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isMyGrade) {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Surface(
-                                                    shape = PillShape,
-                                                    color = gradeFg
-                                                ) {
+                                            Column {
+                                                Text(
+                                                    text = item.displayName,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (item.gamificationId.isNotBlank()) {
                                                     Text(
-                                                        text = "Ваша оценка",
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        text = item.gamificationId,
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (isDark) Color(0xFF1B1B1F) else Color.White
+                                                        fontSize = 10.sp,
+                                                        color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                                     )
                                                 }
                                             }
                                         }
-
-                                        Text(
-                                            text = "${pct.toInt()}%",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = gradeFg
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    LinearProgressIndicator(
-                                        progress = { (pct / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(CircleShape),
-                                        color = gradeFg,
-                                        trackColor = if (isDark) Color(0xFF2B2930) else MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else if (ranks.isNotEmpty()) {
-                    // Fallback to classmates academic ranking without fake lesson marks
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        ranks.forEachIndexed { idx, item ->
-                            val isMe = item.isCurrentUser
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = expressiveSheetSegmentShape(idx, ranks.size),
-                                color = if (isMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
+                                        if (item.averageMark > 0.0) {
+                                            Surface(
+                                                shape = PillShape,
+                                                color = MaterialTheme.colorScheme.surfaceVariant
+                                            ) {
                                                 Text(
-                                                    text = "${item.rankPlace}",
+                                                    text = "ср. ${String.format(java.util.Locale.US, "%.2f", item.averageMark)}",
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                        }
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column {
-                                            Text(
-                                                text = item.displayName,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (item.gamificationId.isNotBlank()) {
-                                                Text(
-                                                    text = item.gamificationId,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontSize = 10.sp,
-                                                    color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (item.averageMark > 0.0) {
-                                        Surface(
-                                            shape = PillShape,
-                                            color = MaterialTheme.colorScheme.surfaceVariant
-                                        ) {
-                                            Text(
-                                                text = "ср. ${String.format(java.util.Locale.US, "%.2f", item.averageMark)}",
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ExpressiveSheetCardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Text(
-                            text = "Оценки других учеников класса за эту работу ещё не выставлены",
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    } else {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ExpressiveSheetCardShape,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Text(
+                                text = "Оценки других учеников класса за эту работу ещё не выставлены",
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

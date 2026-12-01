@@ -1156,6 +1156,8 @@ class MeshRepository(val sessionManager: SessionManager) {
     suspend fun onDnevnikRuLogin() {
         sessionManager.clearCache()
         clearToEmpty()
+        dnevnikRuSession = null
+        dnevnikRuLessonCache.clear()
         _corePeriods.value = emptyList()
         _periodsSchedules.value = emptyList()
         _vacationPeriods.value = emptyList()
@@ -1163,6 +1165,33 @@ class MeshRepository(val sessionManager: SessionManager) {
         _academicClassRanks.value = emptyList()
         _dnevnikRuError.value = null
         fetchRemoteData(forceRefresh = true)
+    }
+
+    @Volatile
+    private var dnevnikRuSession: ru.mesh.expressive.data.remote.DnevnikRuSession? = null
+    private val dnevnikRuLessonCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun showDnevnikRuSchedule(week: Map<String, List<LessonScheduleItem>>) {
+        val today = java.time.LocalDate.now()
+        _weekSchedule.value = week
+        _scheduleToday.value = week[today.toString()].orEmpty()
+        _scheduleTomorrow.value = week[today.plusDays(1).toString()].orEmpty()
+        sessionManager.cachedWeekSchedule = week
+        sessionManager.cachedScheduleToday = _scheduleToday.value
+        sessionManager.cachedScheduleTomorrow = _scheduleTomorrow.value
+    }
+
+    private fun loadDnevnikRuScheduleRange(beginDate: String, endDate: String): Boolean {
+        val token = sessionManager.dnevnikRuToken ?: return false
+        val session = dnevnikRuSession ?: return false
+        val from = java.time.LocalDate.parse(beginDate.take(10))
+        val to = java.time.LocalDate.parse(endDate.take(10))
+        val loaded = ru.mesh.expressive.data.remote.DnevnikRuApi.loadSchedule(
+            session, from, to, java.time.LocalDate.now(), { Thread.sleep(200) }
+        ) { dnevnikRuClient.get(it, token) }
+        if (sessionManager.dnevnikRuToken != token) return false
+        showDnevnikRuSchedule(_weekSchedule.value + loaded.days)
+        return true
     }
 
     private fun fetchDnevnikRuData() {
@@ -1175,6 +1204,7 @@ class MeshRepository(val sessionManager: SessionManager) {
             val diary = ru.mesh.expressive.data.remote.DnevnikRuApi.loadDiary(
                 today = java.time.LocalDate.now(),
                 pause = { Thread.sleep(200) },
+                lessonCache = dnevnikRuLessonCache,
                 get = { dnevnikRuClient.get(it, token) }
             )
             if (!stillCurrent()) return
@@ -1182,7 +1212,22 @@ class MeshRepository(val sessionManager: SessionManager) {
             _subjectSummaries.value = diary.subjects
             sessionManager.cachedProfile = diary.profile
             sessionManager.cachedSubjectSummaries = diary.subjects
-            _dnevnikRuError.value = null
+            dnevnikRuSession = diary.session
+            // Если раздел не загрузился, оставляем то, что было сохранено раньше
+            diary.schedule?.let { showDnevnikRuSchedule(it) }
+            diary.homework?.let { fresh ->
+                // Отметки «выполнено» хранятся только в приложении
+                val done = _homeworkList.value.filter { it.isDone }.map { it.id }.toSet()
+                val merged = fresh.map { it.copy(isDone = it.id in done) }
+                _homeworkList.value = merged
+                sessionManager.cachedHomeworkList = merged
+            }
+            diary.attendance?.let {
+                _attendance.value = it
+                sessionManager.cachedAttendance = it
+            }
+            _dnevnikRuError.value = diary.warnings.takeIf { it.isNotEmpty() }
+                ?.joinToString("\n", prefix = "Не всё загрузилось:\n")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -3507,6 +3552,8 @@ class MeshRepository(val sessionManager: SessionManager) {
         _homeworkList.value = updated
         sessionManager.cachedHomeworkList = updated
 
+        if (RegionRegistry.currentRegion.isDnevnikRu) return
+
         if (RegionRegistry.currentRegion.isGosuslugiProvider) {
             val epguSid = sessionManager.epguStudentId
             val hwItem = targetHw
@@ -4043,7 +4090,7 @@ class MeshRepository(val sessionManager: SessionManager) {
     }
 
     suspend fun fetchMarkDetails(markId: Long): DetailedMarkResponseDTO? = withContext(Dispatchers.IO) {
-        if (RegionRegistry.currentRegion.isGosuslugiProvider) {
+        if (RegionRegistry.currentRegion.isGosuslugiProvider || RegionRegistry.currentRegion.isDnevnikRu) {
             val idStr = markId.toString()
             val found = _subjectSummaries.value.flatMap { it.marks }.firstOrNull { it.id == idStr }
             return@withContext found?.let { m ->
@@ -4226,7 +4273,7 @@ class MeshRepository(val sessionManager: SessionManager) {
         val cachedLesson = _weekSchedule.value.values.flatten().firstOrNull { it.id == idStr }
             ?: _scheduleToday.value.firstOrNull { it.id == idStr }
             ?: _scheduleTomorrow.value.firstOrNull { it.id == idStr }
-        if (RegionRegistry.currentRegion.isGosuslugiProvider) {
+        if (RegionRegistry.currentRegion.isGosuslugiProvider || RegionRegistry.currentRegion.isDnevnikRu) {
             return@withContext cachedLesson
         }
         val token = sessionManager.authToken ?: return@withContext null
@@ -5593,6 +5640,9 @@ class MeshRepository(val sessionManager: SessionManager) {
     }
 
     suspend fun loadScheduleForDateRange(beginDate: String, endDate: String): Boolean = withContext(Dispatchers.IO) {
+        if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+            return@withContext runCatching { loadDnevnikRuScheduleRange(beginDate, endDate) }.getOrDefault(false)
+        }
         if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider) {
             return@withContext loadGosuslugiScheduleForDateRange(beginDate, endDate)
         }
@@ -5800,6 +5850,8 @@ class MeshRepository(val sessionManager: SessionManager) {
     fun logout() {
         sessionManager.logout()
         _dnevnikRuError.value = null
+        dnevnikRuSession = null
+        dnevnikRuLessonCache.clear()
         _corePeriods.value = emptyList()
         _epguRegions.value = emptyList()
         _epguSyncError.value = null

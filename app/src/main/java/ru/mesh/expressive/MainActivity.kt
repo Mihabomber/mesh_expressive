@@ -64,6 +64,7 @@ import ru.mesh.expressive.ui.components.expressiveBounceClick
 import ru.mesh.expressive.ui.screens.*
 import ru.mesh.expressive.ui.theme.*
 import ru.mesh.expressive.ui.viewmodel.MainTab
+import ru.mesh.expressive.ui.viewmodel.isAvailableIn
 import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -346,10 +347,10 @@ fun MeshMainApp(
         val icon: ImageVector
     )
 
-    val schoolServices = remember {
+    val schoolServices = remember(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
         listOf(
             DrawerEntry(MainTab.MEALS, "Питание «Москвёнок»", Icons.Rounded.Restaurant),
-            DrawerEntry(MainTab.ATTENDANCE, "Посещаемость и ЕМИАС", Icons.Rounded.CheckCircle),
+            DrawerEntry(MainTab.ATTENDANCE, if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Посещаемость" else "Посещаемость и ЕМИАС", Icons.Rounded.CheckCircle),
             DrawerEntry(MainTab.CLASSMATES, "Мой класс", Icons.Rounded.Groups),
             DrawerEntry(MainTab.SOFT_SKILLS, "Учебные навыки", Icons.Rounded.Psychology)
         )
@@ -388,11 +389,14 @@ fun MeshMainApp(
     val filteredSchoolServices = remember(schoolServices, drawerVisibleTabs, isGosuslugiProvider, supportsMeals) {
         schoolServices.filter {
             it.tab in drawerVisibleTabs && !(it.tab == MainTab.SOFT_SKILLS && isGosuslugiProvider) &&
-                !(it.tab == MainTab.MEALS && !supportsMeals)
+                it.tab.isAvailableIn(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion)
         }
     }
-    val filteredAchievementServices = remember(achievementServices, drawerVisibleTabs) {
-        achievementServices.filter { it.tab in drawerVisibleTabs }
+    val filteredAchievementServices = remember(achievementServices, drawerVisibleTabs, supportsMeals) {
+        achievementServices.filter {
+            it.tab in drawerVisibleTabs &&
+                it.tab.isAvailableIn(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion)
+        }
     }
     val filteredSystemServices = remember(systemServices, drawerVisibleTabs) {
         systemServices.filter { it.tab == MainTab.AUTH || it.tab == MainTab.SETTINGS || it.tab in drawerVisibleTabs }
@@ -675,7 +679,7 @@ fun MeshMainApp(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = if (profile.className.isNotBlank()) "${profile.className} • МЭШ" else "МЭШ",
+                                            text = listOf(profile.className, if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Дневник.ру" else "МЭШ").filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -884,7 +888,7 @@ fun MeshMainApp(
                             title = {
                                 Text(
                                     text = when (currentTab) {
-                                        MainTab.DASHBOARD -> "Дневник МЭШ"
+                                        MainTab.DASHBOARD -> if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Дневник.ру" else "Дневник МЭШ"
                                         MainTab.SCHEDULE -> "Расписание"
                                         MainTab.HOMEWORK -> "Задания"
                                         MainTab.MARKS -> "Оценки"
@@ -1354,7 +1358,7 @@ fun MeshMainApp(
 }
 
 private fun tabTitle(tab: MainTab): String = when (tab) {
-    MainTab.DASHBOARD -> "Дневник МЭШ"
+    MainTab.DASHBOARD -> if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Дневник.ру" else "Дневник МЭШ"
     MainTab.SCHEDULE -> "Расписание"
     MainTab.HOMEWORK -> "Задания"
     MainTab.MARKS -> "Оценки"

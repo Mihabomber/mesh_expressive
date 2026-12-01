@@ -60,6 +60,12 @@ fun DashboardScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val activeGpa by viewModel.activeGpa.collectAsState()
     val epguSyncError by viewModel.epguSyncError.collectAsState()
+    val dnevnikRuError by viewModel.dnevnikRuError.collectAsState()
+    val subjectSummaries by viewModel.subjectSummaries.collectAsState()
+    val isDnevnikRu = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu
+    val recentMarks = remember(subjectSummaries) {
+        ru.mesh.expressive.data.remote.DnevnikRuApi.recentMarks(subjectSummaries, java.time.LocalDate.now())
+    }
     val isCollegeRegion by viewModel.isCollegeRegion.collectAsState()
 
     val filteredToday = remember(scheduleToday, hideExtraActivities) {
@@ -79,7 +85,9 @@ fun DashboardScreen(
         isCompactSchedule = isCompactSchedule,
         isRefreshing = isRefreshing,
         activeGpa = activeGpa,
-        epguSyncError = epguSyncError,
+        epguSyncError = if (isDnevnikRu) dnevnikRuError else epguSyncError,
+        recentMarks = if (isDnevnikRu && viewModel.isLoggedIn) recentMarks else null,
+        onOpenMark = { viewModel.openMarkDetails(it) },
         isCollegeRegion = isCollegeRegion,
         isLoggedIn = viewModel.isLoggedIn,
         onRefresh = { viewModel.refreshData() },
@@ -106,6 +114,8 @@ fun DashboardContent(
     isRefreshing: Boolean,
     activeGpa: Double,
     epguSyncError: String? = null,
+    recentMarks: List<ru.mesh.expressive.data.model.MarkItem>? = null,
+    onOpenMark: (ru.mesh.expressive.data.model.MarkItem) -> Unit = {},
     isCollegeRegion: Boolean = false,
     isLoggedIn: Boolean,
     onRefresh: () -> Unit,
@@ -269,7 +279,7 @@ fun DashboardContent(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (profile.firstName.isNotBlank()) "Привет, ${profile.firstName}!" else "Дневник МЭШ",
+                            text = if (profile.firstName.isNotBlank()) "Привет, ${profile.firstName}!" else if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Дневник.ру" else "Дневник МЭШ",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -304,7 +314,7 @@ fun DashboardContent(
                             }
                         } else {
                             Text(
-                                text = "Московская электронная школа",
+                                text = if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Электронный дневник" else "Московская электронная школа",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -534,6 +544,12 @@ fun DashboardContent(
             }
         }
 
+        if (recentMarks != null) {
+            item(key = "recent_marks") {
+                RecentMarksSection(marks = recentMarks, onOpenMark = onOpenMark)
+            }
+        }
+
         // 4. Schedule Section with Segmented Toggle (Сегодня / Завтра)
         item(key = "schedule_header") {
             Column {
@@ -608,6 +624,77 @@ fun DashboardContent(
         }
     }
 }
+}
+
+@Composable
+private fun RecentMarksSection(
+    marks: List<ru.mesh.expressive.data.model.MarkItem>,
+    onOpenMark: (ru.mesh.expressive.data.model.MarkItem) -> Unit
+) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    val shown = if (expanded) marks else marks.take(5)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Свежие оценки",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ExpressiveCardShape,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                if (marks.isEmpty()) {
+                    Text(
+                        text = "За последние 14 дней оценок нет",
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                shown.forEach { mark ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenMark(mark) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = mark.subject,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = ru.mesh.expressive.util.DateUtils.formatRelativeDate(mark.date),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        ru.mesh.expressive.ui.components.ExpressiveMarkPlaque(
+                            mark = mark,
+                            onClick = { onOpenMark(mark) }
+                        )
+                    }
+                }
+                if (marks.size > 5) {
+                    TextButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(if (expanded) "Свернуть" else "Показать все (${marks.size})")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

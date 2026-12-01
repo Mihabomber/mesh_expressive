@@ -63,6 +63,7 @@ import ru.mesh.expressive.ui.components.*
 import ru.mesh.expressive.ui.components.searchHighlight
 import ru.mesh.expressive.ui.theme.*
 import ru.mesh.expressive.ui.viewmodel.MainTab
+import ru.mesh.expressive.ui.viewmodel.isAvailableIn
 import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
 import kotlin.math.roundToInt
 
@@ -98,6 +99,7 @@ fun SettingsScreen(
     val bypassVpnForNetwork by viewModel.bypassVpnForNetwork.collectAsState()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
     val notifyConfig by viewModel.marksNotifyConfig.collectAsState()
+    val isDnevnikRu = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu
     val dockStyle by viewModel.dockStyle.collectAsState()
     val dockRightAction by viewModel.dockRightAction.collectAsState()
     val searchPlacement by viewModel.searchPlacement.collectAsState()
@@ -249,7 +251,7 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .size(60.dp)
-                                .clickable { showAvatarDialog = true }
+                                .clickable(enabled = !isDnevnikRu) { showAvatarDialog = true }
                         ) {
                             Box(
                                 modifier = Modifier
@@ -346,7 +348,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Surface(
+                    if (!isDnevnikRu) Surface(
                         onClick = { showAvatarDialog = true },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(
@@ -666,7 +668,7 @@ fun SettingsScreen(
         }
 
         // 5. Section: Звезды и Автоматизация
-        item {
+        if (!isDnevnikRu) item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsSectionHeader("Звезды и Автоматизация")
                 ExpressiveSegmentedCard(index = 0, count = 2, highlighted = highlightedSettingKey == "cfg_updates") {
@@ -692,7 +694,17 @@ fun SettingsScreen(
 
         } // end STUDY
 
-        if (selectedSettingsTab.first == "NOTIFICATIONS") {
+        if (selectedSettingsTab.first == "NOTIFICATIONS" && isDnevnikRu) {
+            item {
+                Text(
+                    text = "Уведомления об оценках пока не работают с Дневник.ру",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (selectedSettingsTab.first == "NOTIFICATIONS" && !isDnevnikRu) {
         // 5.5. Section: Уведомления об оценках
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -895,7 +907,7 @@ fun SettingsScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsSectionHeader("Обновления и синхронизация")
-                ExpressiveSegmentedCard(index = 0, count = 2, highlighted = highlightedSettingKey == "cfg_updates") {
+                if (!isDnevnikRu) ExpressiveSegmentedCard(index = 0, count = 2, highlighted = highlightedSettingKey == "cfg_updates") {
                     SettingsActionRow(
                         icon = Icons.Rounded.SystemUpdate,
                         title = if (isCheckingUpdate) "Проверка..." else "Проверить обновления",
@@ -1174,7 +1186,7 @@ fun SettingsScreen(
             MainTab.entries.filter {
                 it != MainTab.AUTH &&
                     !(it == MainTab.SOFT_SKILLS && isGosuslugiProvider) &&
-                    !(it == MainTab.MEALS && !ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) &&
+                    it.isAvailableIn(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion) &&
                     (isCollegeRegion || (it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD))
             }
         }
@@ -1203,7 +1215,7 @@ fun SettingsScreen(
                     add(MainTab.STUDENT_CARD)
                     add(MainTab.GRADEBOOK)
                 }
-                if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) add(MainTab.MEALS)
+                add(MainTab.MEALS)
                 add(MainTab.ATTENDANCE)
                 add(MainTab.CLASSMATES)
                 if (!isGosuslugiProvider) add(MainTab.SOFT_SKILLS)
@@ -1211,7 +1223,7 @@ fun SettingsScreen(
                 add(MainTab.GIFTS)
                 add(MainTab.RATING)
                 add(MainTab.SETTINGS)
-            }
+            }.filter { it.isAvailableIn(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion) }
         }
         DrawerVisibilityDialog(
             visibleTabs = drawerVisibleTabs,

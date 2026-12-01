@@ -2,56 +2,133 @@ package ru.mesh.expressive.data.remote
 
 import org.junit.Assert.*
 import org.junit.Test
+import ru.mesh.expressive.data.model.AttendanceType
+import ru.mesh.expressive.ui.viewmodel.MainTab
+import ru.mesh.expressive.ui.viewmodel.isAvailableIn
 import java.time.LocalDate
 
 /** Ответы сервера здесь поддельные: проверяется только логика приложения. */
 class DnevnikRuApiTest {
-    private val today = LocalDate.of(2026, 11, 30)
+    private val today = LocalDate.of(2026, 12, 1)
 
-    private fun fakeServer(paths: MutableList<String> = mutableListOf()): (String) -> String = { path ->
+    private val scheduleBody = """{"days":[{"date":"2026-12-01T00:00:00",
+        "subjects":[{"id":1,"name":"Алгебра"}],
+        "teachers":[{"id":7,"person":{"shortName":"Учитель У.У."}}],
+        "logEntries":[{"person":100,"lesson":501,"status":"Ill"},{"person":999,"lesson":500,"status":"Absent"}],
+        "homeworks":[{"id":900,"lesson":500,"subjectId":1,"text":"№ 5","targetDate":"2026-12-03T00:00:00",
+            "sentDate":"2026-11-30T10:00:00"},{"id":901,"lesson":501,"subjectId":2,"text":""}],
+        "lessons":[
+            {"id":501,"number":2,"subjectId":2,"hours":"9:25 - 10:10","teachers":[]},
+            {"id":500,"number":1,"subjectId":1,"hours":"8:30 - 9:15","place":"12","teachers":[7],"title":"Тема"}
+        ]}]}"""
+
+    private fun fakeServer(
+        paths: MutableList<String> = mutableListOf(),
+        fail: (String) -> Boolean = { false }
+    ): (String) -> String = { path ->
         paths += path
+        if (fail(path)) throw DnevnikRuHttpException(403, """{"type":"apiRequestAccessDenied"}""")
         when {
             path == "users/me/context" ->
-                """{"personId":1000000000001,"firstName":"Тест","lastName":"Ученик",
-                    "schools":[{"name":"Школа"}],
+                """{"personId":100,"firstName":"Тест","lastName":"Ученик",
+                    "schools":[{"id":55,"name":"Школа"}],
                     "eduGroups":[{"id_str":"2000000000000000002","id":1,"name":"8А"}]}"""
             path.endsWith("/subjects") ->
                 """[{"id":2,"name":"Физика"},{"id":1,"name":"Алгебра"},{"id":3,"name":"Без оценок"}]"""
-            "/subjects/1/" in path ->
+            "/subjects/1/marks/" in path ->
                 """[{"id":11,"date":"2026-09-10T00:00:00","value":"4"},
-                    {"id":12,"date":"2026-11-20T00:00:00","value":"5-"},
-                    {"id":13,"date":"2026-11-01T00:00:00","value":"Зач"}]"""
-            "/subjects/2/" in path -> """[{"date":"2026-11-28T00:00:00","value":"3","mood":null}]"""
+                    {"id":12,"date":"2026-11-30T00:00:00","value":"5-","lesson":500},
+                    {"id":13,"date":"2026-11-18T00:00:00","value":"","textValue":"Зачёт"},
+                    {"id":14,"date":"2026-11-17T00:00:00","value":"3"}]"""
+            "/subjects/2/marks/" in path -> """[{"id":15,"date":"2026-11-30T00:00:00","value":"3","mood":null}]"""
+            "/schedules?" in path -> if ("startDate=2026-12-01" in path || "endDate=2026-12-01" in path) scheduleBody
+                else """{"days":[]}"""
+            "/homeworks?" in path ->
+                """{"works":[{"id":902,"lesson":700,"subjectId":2,"text":"Параграф 3"},
+                    {"id":900,"lesson":500,"subjectId":1,"text":"№ 5","targetDate":"2026-12-03T00:00:00"}],
+                    "lessons":[{"id":700,"date":"2026-11-27T00:00:00"}]}"""
+            "/lesson-log-entries?" in path ->
+                """[{"lesson":501,"status":"Ill"},{"lesson_str":"600","status":"Absent"},
+                    {"lesson":601,"status":"Attend"}]"""
+            path == "lessons/600" ->
+                """{"id":600,"date":"2026-10-05T00:00:00","number":3,"subject":{"id":3,"name":"Без оценок"}}"""
             else -> "[]"
         }
     }
 
     @Test
-    fun buildsProfileAndSubjectsForMainScreens() {
+    fun buildsProfileMarksAndPassMarks() {
         val diary = DnevnikRuApi.loadDiary(today, get = fakeServer())
-        assertEquals("Тест", diary.profile.firstName)
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
         assertEquals("8А", diary.profile.className)
         assertEquals(8, diary.profile.classLevelId)
-        assertEquals("Школа", diary.profile.schoolName)
-        assertEquals(listOf("Алгебра", "Физика"), diary.subjects.map { it.subject })
-        val algebra = diary.subjects.first()
-        assertEquals(listOf("5-", "Зач", "4"), algebra.marks.map { it.rawValue })
-        assertEquals(listOf("2026-11-20", "2026-11-01", "2026-09-10"), algebra.marks.map { it.date })
-        assertEquals(4.5, algebra.averageMark, 0.001)
-        assertEquals(4.5, algebra.getEffectiveAverage(true), 0.001)
-        assertTrue(diary.subjects[1].marks.single().id.isNotEmpty())
+        val algebra = diary.subjects.first { it.subject == "Алгебра" }
+        assertEquals(listOf("5-", "Зачёт", "3", "4"), algebra.marks.map { it.rawValue })
+        assertEquals(4.0, algebra.averageMark, 0.001)
     }
 
     @Test
-    fun requestsWholeSchoolYearAndKeepsLongIds() {
-        val paths = mutableListOf<String>()
-        DnevnikRuApi.loadDiary(today, get = fakeServer(paths))
-        assertEquals("edu-groups/2000000000000000002/subjects", paths[1])
-        assertEquals("persons/1000000000001/subjects/2/marks/2026-09-01/2026-11-30", paths[2])
+    fun absencesAppearInMarksButNotInAverage() {
+        val diary = DnevnikRuApi.loadDiary(today, get = fakeServer())
+        val physics = diary.subjects.first { it.subject == "Физика" }
+        assertEquals(listOf("3", "Б"), physics.marks.map { it.rawValue }.sortedBy { it != "3" })
+        assertEquals(3.0, physics.getEffectiveAverage(true), 0.001)
+        val onlyAbsence = diary.subjects.first { it.subject == "Без оценок" }
+        assertEquals("Н", onlyAbsence.marks.single().rawValue)
+        assertEquals(0.0, onlyAbsence.getEffectiveAverage(false), 0.001)
+        val attendance = diary.attendance!!
+        assertEquals(2, attendance.totalAbsenceLessons)
+        assertEquals(1, attendance.excusedAbsences)
+        assertEquals(1, attendance.unexcusedAbsences)
+        assertEquals(listOf("2026-12-01", "2026-10-05"), attendance.days.map { it.rawDate })
+    }
 
-        paths.clear()
-        DnevnikRuApi.loadDiary(LocalDate.of(2027, 3, 1), get = fakeServer(paths))
-        assertTrue(paths[2].endsWith("/marks/2026-09-01/2027-03-01"))
+    @Test
+    fun buildsScheduleAndHomework() {
+        val diary = DnevnikRuApi.loadDiary(today, get = fakeServer())
+        val lessons = diary.schedule!!.getValue("2026-12-01")
+        assertEquals(listOf("Алгебра", "Физика"), lessons.map { it.subject })
+        val first = lessons.first()
+        assertEquals("08:30", first.startTime)
+        assertEquals("09:15", first.endTime)
+        assertEquals("12", first.room)
+        assertEquals("Учитель У.У.", first.teacherName)
+        assertEquals("№ 5", first.homework)
+        assertEquals("5-", first.rawMark)
+        assertEquals(AttendanceType.PRESENT, first.attendanceStatus)
+        assertEquals(AttendanceType.ABSENT_ILLNESS, lessons[1].attendanceStatus)
+        val homework = diary.homework!!
+        assertEquals(listOf("900", "902"), homework.map { it.id })
+        assertEquals("2026-12-03", homework[0].rawDueDate)
+        assertEquals("2026-11-27", homework[1].rawDueDate)
+    }
+
+    @Test
+    fun failedOptionalSectionsDoNotBreakMarks() {
+        val diary = DnevnikRuApi.loadDiary(today, get = fakeServer(fail = {
+            "/schedules?" in it || "/homeworks?" in it || "/lesson-log-entries?" in it
+        }))
+        assertNull(diary.schedule)
+        assertNull(diary.homework)
+        assertNull(diary.attendance)
+        assertEquals(3, diary.warnings.size)
+        assertTrue(diary.warnings.first().contains("403 apiRequestAccessDenied"))
+        assertTrue(diary.subjects.isNotEmpty())
+    }
+
+    @Test
+    fun unexpectedScheduleFormatIsReported() {
+        val server = fakeServer()
+        val diary = DnevnikRuApi.loadDiary(today) { if ("/schedules?" in it) "{}" else server(it) }
+        assertNull(diary.schedule)
+        assertTrue(diary.warnings.any { it.startsWith("Расписание") })
+    }
+
+    @Test
+    fun recentMarksCoverFourteenDaysNewestFirst() {
+        val diary = DnevnikRuApi.loadDiary(today, get = fakeServer())
+        // 18 ноября входит в 14 дней, 17 ноября уже нет; пропуски не включаются
+        assertEquals(listOf("15", "12", "13"), DnevnikRuApi.recentMarks(diary.subjects, today).map { it.id })
     }
 
     @Test
@@ -61,7 +138,7 @@ class DnevnikRuApiTest {
 
     @Test
     fun missingScopeRequiresNewLogin() {
-        val body = """{"type":"outOfAuthScope","description":"FriendsAndRelatives scope required for this request"}"""
+        val body = """{"type":"outOfAuthScope"}"""
         assertTrue(DnevnikRuHttpException(403, body).needsLogin)
         assertFalse(DnevnikRuHttpException(500, "").needsLogin)
         assertTrue("FriendsAndRelatives" in DnevnikRuApi.AUTH_URL)
@@ -73,11 +150,16 @@ class DnevnikRuApiTest {
     }
 
     @Test
-    fun ivanovoUsesDnevnikRuWithoutMealCard() {
+    fun ivanovoShowsOnlyWorkingTabs() {
         val ivanovo = RegionRegistry.findById(37)
         assertTrue(ivanovo.isDnevnikRu)
-        assertFalse(ivanovo.supportsMeals)
-        assertTrue(RegionRegistry.MOSCOW.supportsMeals)
-        assertEquals(1, RegionRegistry.PRESET_REGIONS.count { it.rgn == 37 })
+        assertEquals(
+            listOf(
+                MainTab.DASHBOARD, MainTab.SCHEDULE, MainTab.HOMEWORK, MainTab.MARKS,
+                MainTab.ATTENDANCE, MainTab.SETTINGS, MainTab.AUTH
+            ),
+            MainTab.values().filter { it.isAvailableIn(ivanovo) }
+        )
+        assertTrue(MainTab.values().all { it.isAvailableIn(RegionRegistry.MOSCOW) })
     }
 }

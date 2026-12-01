@@ -1025,7 +1025,7 @@ fun SubjectMarksCard(
                         }
                     }
                     val subtitleText = when {
-                        hasFinalMark -> "${subjectSummary.marks.size} оценок • $finalMarkLabel"
+                        hasFinalMark -> "${subjectSummary.marks.count { !it.id.startsWith("att_") }} оценок • $finalMarkLabel"
                         effAvg > 0.0 -> "${subjectSummary.marks.size} оценок • Прогноз: $predictedMark"
                         else -> "Оценок пока нет"
                     }

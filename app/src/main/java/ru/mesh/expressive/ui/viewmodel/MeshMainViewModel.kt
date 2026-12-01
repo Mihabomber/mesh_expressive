@@ -24,6 +24,13 @@ import ru.mesh.expressive.data.remote.StudentCardQrDTO
 import ru.mesh.expressive.data.repository.AutoCompleteResult
 import ru.mesh.expressive.data.repository.MeshRepository
 
+/** Для Дневник.ру показываются только разделы, у которых есть данные. */
+fun MainTab.isAvailableIn(region: ru.mesh.expressive.data.remote.RegionConfig): Boolean =
+    !region.isDnevnikRu || this in setOf(
+        MainTab.DASHBOARD, MainTab.SCHEDULE, MainTab.HOMEWORK, MainTab.MARKS,
+        MainTab.ATTENDANCE, MainTab.SETTINGS, MainTab.AUTH
+    )
+
 enum class MainTab {
     DASHBOARD, SCHEDULE, HOMEWORK, MARKS, EXAMS, GIFTS, RATING, CLASSMATES, SOFT_SKILLS, ATTENDANCE, MEALS, PORTFOLIO, GRADEBOOK, STUDENT_CARD, SETTINGS, AUTH
 }
@@ -62,7 +69,7 @@ class MeshMainViewModel(
     fun resolveStartTab(): MainTab {
         val saved = try { MainTab.valueOf(sessionManager.startTab) } catch (_: Exception) { MainTab.DASHBOARD }
         if (saved == MainTab.AUTH) return MainTab.DASHBOARD
-        if (saved == MainTab.MEALS && !RegionRegistry.currentRegion.supportsMeals) return MainTab.DASHBOARD
+        if (!saved.isAvailableIn(RegionRegistry.currentRegion)) return MainTab.DASHBOARD
         if (!RegionRegistry.currentRegion.isCollege && (saved == MainTab.GRADEBOOK || saved == MainTab.STUDENT_CARD)) {
             return MainTab.DASHBOARD
         }
@@ -179,14 +186,14 @@ class MeshMainViewModel(
 
     private val _rawDockTabs = MutableStateFlow(parseDockTabs(sessionManager.dockTabsOrder))
     val dockTabs: StateFlow<List<MainTab>> = combine(_rawDockTabs, RegionRegistry.activeRegionFlow) { tabs, region ->
-        val allowed = if (region.supportsMeals) tabs else tabs.filter { it != MainTab.MEALS }
+        val allowed = tabs.filter { it.isAvailableIn(region) }
         val filtered = if (region.isCollege) allowed else allowed.filter { it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD }
         if (filtered.size >= 2) filtered else DEFAULT_DOCK_TABS
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = parseDockTabs(sessionManager.dockTabsOrder).filter {
-            it != MainTab.MEALS || RegionRegistry.currentRegion.supportsMeals
+            it.isAvailableIn(RegionRegistry.currentRegion)
         }.let { tabs ->
             if (RegionRegistry.currentRegion.isCollege) tabs
             else tabs.filter { it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD }.takeIf { it.size >= 2 } ?: DEFAULT_DOCK_TABS
@@ -702,6 +709,7 @@ class MeshMainViewModel(
     }
 
     fun triggerBackgroundUpdateAndCounterCheck() {
+        if (RegionRegistry.currentRegion.isDnevnikRu) return
         viewModelScope.launch {
             try {
                 val release = gitHubUpdateManager.checkForUpdates()
@@ -1256,7 +1264,7 @@ class MeshMainViewModel(
         val isGosuslugiProvider = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider
         for ((tab, title, keywords) in tabEntries) {
             if (tab == MainTab.SOFT_SKILLS && isGosuslugiProvider) continue
-            if (tab == MainTab.MEALS && !ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.supportsMeals) continue
+            if (!tab.isAvailableIn(ru.mesh.expressive.data.remote.RegionRegistry.currentRegion)) continue
             val score = fuzzyScore(q, title, keywords)
             if (score != null) {
                 scored.add(

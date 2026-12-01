@@ -277,7 +277,7 @@ fun AttendanceScreen(viewModel: MeshMainViewModel) {
         if (filteredDays.isEmpty()) {
             item {
                 val emptySubtitle = when (activeFilter) {
-                    AttendanceFilter.ALL -> "Информация от турникетов «Москвёнок» и пропуски уроков появятся здесь"
+                    AttendanceFilter.ALL -> if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Пропусков не найдено" else "Информация от турникетов «Москвёнок» и пропуски уроков появятся здесь"
                     AttendanceFilter.EXCUSED -> "Пропусков по уважительной причине не найдено"
                     AttendanceFilter.UNEXCUSED -> "Пропусков без уважительной причины не найдено"
                     AttendanceFilter.PLANNED -> "Запланированных пропусков не найдено"
@@ -502,7 +502,7 @@ fun DailyAttendanceTimelineCard(record: AttendanceDayRecord) {
                             color = ScoreGreenContainer
                         ) {
                             Text(
-                                text = "БОЛЕЗНЬ (ЕМИАС)",
+                                text = if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "БОЛЕЗНЬ" else "БОЛЕЗНЬ (ЕМИАС)",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 9.sp,
