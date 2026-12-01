@@ -665,14 +665,14 @@ private fun CustomColorPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    AppTextButton(
                         onClick = onDismiss,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("Отмена")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(
+                    AppButton(
                         onClick = { onConfirm(currentArgb) },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
@@ -932,7 +932,7 @@ fun WallpaperSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilledTonalButton(
+            AppFilledTonalButton(
                 onClick = onPickWallpaper,
                 modifier = Modifier
                     .weight(1f)
@@ -949,7 +949,7 @@ fun WallpaperSettingsCard(
             }
 
             if (hasWallpaper) {
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = onRemoveWallpaper,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -1279,7 +1279,7 @@ fun DockTabsEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    AppTextButton(
                         onClick = onReset,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
@@ -1292,14 +1292,14 @@ fun DockTabsEditorDialog(
                         Text("Сброс")
                     }
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(
+                    AppTextButton(
                         onClick = onDismiss,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("Отмена")
                     }
                     Spacer(modifier = Modifier.width(6.dp))
-                    Button(
+                    AppButton(
                         onClick = { onSave(draftTabs) },
                         enabled = draftTabs.size in 2..5,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
@@ -1423,7 +1423,7 @@ fun DrawerVisibilityDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Button(
+                    AppButton(
                         onClick = onDismiss,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {

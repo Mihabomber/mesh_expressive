@@ -116,6 +116,12 @@ fun <T> M3ConnectedButtonGroup(
             label = "m3_btn_fg"
         )
 
+        val uiStyle = ru.mesh.expressive.ui.theme.LocalUiStyle.current
+        // Градиентом закрашивается выбранный сегмент, стекло ложится на все
+        val gradientHere = uiStyle.gradientEnabled && isSelected
+        val skinned = gradientHere || uiStyle.liquidGlass
+        val shownContentColor = if (gradientHere) skinContentColor(uiStyle) else contentColor
+
         Surface(
             onClick = {
                 if (!isSelected) {
@@ -123,9 +129,15 @@ fun <T> M3ConnectedButtonGroup(
                     onItemSelected(item)
                 }
             },
-            modifier = if (vertical) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(40.dp),
+            modifier = (if (vertical) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(40.dp))
+                .then(if (skinned) Modifier.buttonSkin(shape, filled = isSelected) else Modifier),
             shape = shape,
-            color = containerColor,
+            color = when {
+                !skinned -> containerColor
+                // Без градиента под стеклом остаётся обычный цвет выбранного сегмента
+                isSelected && !uiStyle.gradientEnabled -> containerColor.copy(alpha = 0.55f)
+                else -> androidx.compose.ui.graphics.Color.Transparent
+            },
             border = null
         ) {
             Row(
@@ -144,7 +156,7 @@ fun <T> M3ConnectedButtonGroup(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = contentColor,
+                                tint = shownContentColor,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -157,7 +169,7 @@ fun <T> M3ConnectedButtonGroup(
                     Icon(
                         imageVector = itemIcon,
                         contentDescription = null,
-                        tint = contentColor,
+                        tint = shownContentColor,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -168,7 +180,7 @@ fun <T> M3ConnectedButtonGroup(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) contentColor else MaterialTheme.colorScheme.primary)
+                            .background(if (isSelected) shownContentColor else MaterialTheme.colorScheme.primary)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
@@ -177,7 +189,7 @@ fun <T> M3ConnectedButtonGroup(
                     text = label(item),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = contentColor,
+                    color = shownContentColor,
                     maxLines = 1
                 )
             }

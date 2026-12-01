@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
             val wallpaperBlur by mainViewModel.wallpaperBlur.collectAsState()
             val isTranslucentCards by mainViewModel.isTranslucentCards.collectAsState()
             val cardOpacity by mainViewModel.cardOpacity.collectAsState()
+            val uiStyle by mainViewModel.uiStyle.collectAsState()
 
             ru.mesh.expressive.ui.components.ThemeRevealHost {
                 MeshExpressiveTheme(
@@ -155,7 +156,8 @@ class MainActivity : ComponentActivity() {
                     wallpaperAccentArgb = wallpaperAccentArgb,
                     translucentCards = isTranslucentCards,
                     cardAlpha = cardOpacity,
-                    hasWallpaper = !wallpaperPath.isNullOrBlank()
+                    hasWallpaper = !wallpaperPath.isNullOrBlank(),
+                    uiStyle = uiStyle
                 ) {
                     CompositionLocalProvider(
                         ru.mesh.expressive.ui.components.LocalSpringPhysicsEnabled provides enableSpringPhysics,
@@ -173,6 +175,8 @@ class MainActivity : ComponentActivity() {
                                         blurRadius = wallpaperBlur,
                                         isDarkTheme = useDarkTheme
                                     )
+                                } else if (uiStyle.liquidGlass) {
+                                    ru.mesh.expressive.ui.components.GlassBackdrop(useDarkTheme)
                                 }
                                 MeshMainApp(
                                     viewModel = mainViewModel,
@@ -647,30 +651,11 @@ fun MeshMainApp(
                                     modifier = Modifier.padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(52.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (!profile.avatarUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = profile.avatarUrl,
-                                                contentDescription = "Аватар",
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            val initials = "${profile.firstName.firstOrNull() ?: 'М'}${profile.lastName.firstOrNull() ?: 'Э'}"
-                                            Text(
-                                                text = initials,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
+                                    ru.mesh.expressive.ui.components.StudentAvatar(
+                                        profile = profile,
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(52.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(

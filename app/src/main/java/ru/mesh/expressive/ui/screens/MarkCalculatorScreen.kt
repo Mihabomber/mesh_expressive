@@ -1,5 +1,8 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppOutlinedButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import androidx.compose.animation.AnimatedVisibility
@@ -868,7 +871,7 @@ private fun ExistingMarkEditDialog(
                         }
                     }
                 }
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = onToggleExclude,
                     shape = PillShape,
                     modifier = Modifier.fillMaxWidth()
@@ -876,7 +879,7 @@ private fun ExistingMarkEditDialog(
                     Text(if (item.isExcluded) "Вернуть в расчёт" else "Исключить из расчёта")
                 }
                 if (item.isModified) {
-                    TextButton(
+                    AppTextButton(
                         onClick = onRestore,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -886,7 +889,7 @@ private fun ExistingMarkEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
+            AppTextButton(onClick = onDismiss) { Text("Закрыть") }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f)
     )
@@ -912,17 +915,17 @@ private fun RoundingLimitsDialog(
                 LimitSliderRow("Оценка «4» от", l4, 3.30f..3.90f) { l4 = it }
                 LimitSliderRow("Оценка «5» от", l5, 4.30f..4.90f) { l5 = it }
                 if (currentLimits.isManualOverride) {
-                    TextButton(onClick = onResetToServer, modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(onClick = onResetToServer, modifier = Modifier.fillMaxWidth()) {
                         Text("Сбросить к школьным порогам")
                     }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+            AppTextButton(onClick = onDismiss) { Text("Отмена") }
         },
         confirmButton = {
-            Button(
+            AppButton(
                 onClick = { onSave(l3.toDouble(), l4.toDouble(), l5.toDouble()) },
                 shape = PillShape
             ) {

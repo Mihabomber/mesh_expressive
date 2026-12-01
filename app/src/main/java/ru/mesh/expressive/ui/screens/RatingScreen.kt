@@ -1,5 +1,6 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppTextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -635,7 +636,7 @@ fun RatingScreen(viewModel: MeshMainViewModel) {
                 )
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = { showGpaInfoDialog = false },
                     shape = PillShape
                 ) {

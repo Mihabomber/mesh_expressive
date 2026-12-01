@@ -1194,6 +1194,19 @@ class MeshRepository(val sessionManager: SessionManager) {
         return true
     }
 
+    @Volatile
+    private var dnevnikRuServerAvatar: String? = null
+
+    /** null убирает выбранное фото и возвращает то, что прислал сервер. */
+    fun applyLocalAvatar(uri: String?) {
+        val current = _studentProfile.value
+        if (current.id.isBlank()) return
+        sessionManager.setLocalAvatar(current.id, uri)
+        val updated = current.copy(avatarUrl = uri ?: dnevnikRuServerAvatar)
+        _studentProfile.value = updated
+        sessionManager.cachedProfile = updated
+    }
+
     private fun fetchDnevnikRuData() {
         val token = sessionManager.dnevnikRuToken
         if (token.isNullOrBlank()) return
@@ -1208,9 +1221,12 @@ class MeshRepository(val sessionManager: SessionManager) {
                 get = { dnevnikRuClient.get(it, token) }
             )
             if (!stillCurrent()) return
-            _studentProfile.value = diary.profile
+            dnevnikRuServerAvatar = diary.profile.avatarUrl
+            val profile = sessionManager.localAvatar(diary.profile.id)
+                ?.let { diary.profile.copy(avatarUrl = it) } ?: diary.profile
+            _studentProfile.value = profile
             _subjectSummaries.value = diary.subjects
-            sessionManager.cachedProfile = diary.profile
+            sessionManager.cachedProfile = profile
             sessionManager.cachedSubjectSummaries = diary.subjects
             dnevnikRuSession = diary.session
             // Если раздел не загрузился, оставляем то, что было сохранено раньше

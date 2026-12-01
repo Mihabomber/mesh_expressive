@@ -380,7 +380,7 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                                 val directUrl = hw.digitalTestUrl?.takeIf { it.isNotBlank() }
                                 when {
                                     directUrl != null -> {
-                                        Button(
+                                        AppButton(
                                             onClick = {
                                                 viewModel.openTestExecution(
                                                     url = directUrl,
@@ -395,7 +395,7 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                                         }
                                     }
                                     isLoadingMaterials -> {
-                                        FilledTonalButton(
+                                        AppFilledTonalButton(
                                             onClick = {},
                                             enabled = false,
                                             shape = PillShape
@@ -407,7 +407,7 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                                         }
                                     }
                                     else -> {
-                                        FilledTonalButton(
+                                        AppFilledTonalButton(
                                             onClick = { viewModel.openHomeworkDetails(hw, forceRefresh = true) },
                                             shape = PillShape
                                         ) {
@@ -453,7 +453,7 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Status toggle button
-                Button(
+                AppButton(
                     onClick = {
                         viewModel.toggleHomework(hw.id)
                         viewModel.closeHomeworkDetails()

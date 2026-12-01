@@ -12,6 +12,7 @@ import ru.mesh.expressive.data.model.LessonScheduleItem
 import ru.mesh.expressive.data.model.MarkItem
 import ru.mesh.expressive.data.model.MissedLessonItem
 import ru.mesh.expressive.data.model.StudentProfile
+import ru.mesh.expressive.data.model.SubjectPeriodInfo
 import ru.mesh.expressive.data.model.SubjectSummary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -92,8 +93,14 @@ object DnevnikRuApi {
         else -> date.format(readableDate)
     }
 
-    private fun parseArray(body: String): List<JsonObject> =
-        JsonParser.parseString(body).asJsonArray.mapNotNull { it.obj() }
+    private fun parseArray(body: String): List<JsonObject> {
+        val root = JsonParser.parseString(body)
+        // В сообщение попадают только названия полей: само тело ответа может содержать личные данные
+        check(root.isJsonArray) {
+            "неожиданный формат ответа (поля: ${root.obj()?.let { fieldNames(it) }.orEmpty()})"
+        }
+        return root.asJsonArray.mapNotNull { it.obj() }
+    }
 
     /** Профиль, оценки с начала года, расписание, домашка и пропуски. [get] получает путь после /v2/. */
     fun loadDiary(
@@ -111,13 +118,15 @@ object DnevnikRuApi {
         val groupId = group.id()
         val school = context.firstObject("schools")
         val className = group.string("name")
+        val identity = loadOwnIdentity(context, personId, get)
         val profile = StudentProfile(
             id = personId,
             personId = personId.toLongOrNull() ?: 0L,
             classLevelId = className.takeWhile { it.isDigit() }.toIntOrNull() ?: 0,
-            firstName = context.string("firstName"),
-            lastName = context.string("lastName"),
-            middleName = context.string("middleName"),
+            firstName = identity.firstName,
+            lastName = identity.lastName,
+            middleName = identity.middleName,
+            avatarUrl = identity.avatarUrl,
             className = className,
             schoolName = school?.string("name").orEmpty()
         )
@@ -163,6 +172,12 @@ object DnevnikRuApi {
             null
         }
 
+        if (profile.firstName.isBlank() && profile.lastName.isBlank()) {
+            warnings += "Имя ученика: сервер его не прислал (поля ответа: ${fieldNames(context)})"
+        }
+
+        val finals = optional("Итоговые оценки") { loadFinalGrades(session, from, get) }
+
         val week = optional("Расписание") {
             loadSchedule(
                 session, today.minusDays(SCHEDULE_DAYS_AROUND), today.plusDays(SCHEDULE_DAYS_AROUND),
@@ -183,18 +198,42 @@ object DnevnikRuApi {
             sortHomework(merged, today)
         }
 
-        val attendanceMarks = optional("Пропуски") {
+        var attendanceMarks = optional("Пропуски") {
             loadAttendance(session, from, today, week?.lessons.orEmpty(), lessonCache, pause, get)
+        }
+        if (attendanceMarks == null) {
+            // Журнал за год недоступен: берём то, что пришло вместе с расписанием
+            val recent = attendanceFromSchedule(week?.lessons.orEmpty().values, today)
+            if (recent.isNotEmpty()) {
+                attendanceMarks = recent
+                warnings += "Пропуски показаны только за последние две недели"
+            }
         }
         attendanceMarks?.forEach { entry ->
             marksBySubject.getOrPut(entry.mark.subject) { mutableListOf() }.add(entry.mark)
         }
 
+        // Предмет с итоговой оценкой показываем, даже если текущих оценок в нём нет
+        finals?.bySubject?.keys?.forEach { subjectId ->
+            subjectNames[subjectId]?.let { marksBySubject.getOrPut(it) { mutableListOf() } }
+        }
+
         val summaries = marksBySubject.map { (name, marks) ->
+            val subjectId = subjectNames.entries.firstOrNull { it.value == name }?.key.orEmpty()
+            val grades = finals?.bySubject?.get(subjectId)
             val numbers = marks.map { it.value }.filter { it in 2..5 }
             SubjectSummary(
                 subject = name,
-                subjectId = marks.first().subjectId,
+                subjectId = marks.firstOrNull()?.subjectId ?: subjectId.toLongOrNull() ?: 0L,
+                finalMark = grades?.year,
+                periods = finals?.periods.orEmpty().map { period ->
+                    SubjectPeriodInfo(
+                        title = period.title,
+                        fixedValue = grades?.byPeriod?.get(period.title),
+                        startDate = period.startDate,
+                        endDate = period.endDate
+                    )
+                },
                 averageMark = if (numbers.isEmpty()) 0.0 else numbers.average(),
                 marks = marks.sortedByDescending { it.createdAt ?: it.date },
                 teacher = ""
@@ -210,6 +249,176 @@ object DnevnikRuApi {
             session = session,
             warnings = warnings
         )
+    }
+
+    private data class Identity(
+        val firstName: String,
+        val lastName: String,
+        val middleName: String,
+        val avatarUrl: String?
+    )
+
+    private val photoFields = listOf(
+        "avatarUrl", "avatar_url", "photoLarge", "photoMedium", "photoSmall", "photoUrl", "photo", "avatar"
+    )
+
+    private fun photoOf(source: JsonObject): String? {
+        for (name in photoFields) {
+            val raw = source.string(name).ifEmpty {
+                source.get(name).obj()?.let { it.string("url").ifEmpty { it.string("path") } }.orEmpty()
+            }
+            if (raw.startsWith("https://")) return raw
+            if (raw.startsWith("http://")) return "https://" + raw.removePrefix("http://")
+        }
+        return null
+    }
+
+    /**
+     * Имя и фото самого ученика. В users/me/context их может не быть, тогда спрашиваем
+     * карточку своей персоны и своего пользователя. Эти запросы необязательны.
+     */
+    private fun loadOwnIdentity(context: JsonObject, personId: String, get: (String) -> String): Identity {
+        var first = ""
+        var last = ""
+        var middle = ""
+        var photo: String? = null
+        fun take(source: JsonObject?) {
+            if (source == null) return
+            if (first.isBlank() && last.isBlank()) {
+                first = source.string("firstName").trim()
+                last = source.string("lastName").trim()
+                middle = source.string("middleName").trim()
+                if (first.isBlank() && last.isBlank()) {
+                    // shortName имеет вид "Фамилия Имя"
+                    val parts = source.string("shortName").trim().split(' ').filter { it.isNotEmpty() }
+                    if (parts.isNotEmpty()) {
+                        last = parts.first()
+                        first = parts.drop(1).joinToString(" ")
+                    }
+                }
+            }
+            if (photo == null) photo = photoOf(source)
+        }
+        take(context)
+        for (path in listOf("persons/$personId", "users/me")) {
+            if ((first.isNotBlank() || last.isNotBlank()) && photo != null) break
+            val body = try {
+                JsonParser.parseString(get(path)).obj()
+            } catch (e: Exception) {
+                null
+            }
+            take(body)
+        }
+        return Identity(first, last, middle, photo)
+    }
+
+    /** Только названия полей, без значений: помогает разобраться с незнакомым ответом. */
+    private fun fieldNames(source: JsonObject): String = source.keySet().take(20).joinToString(", ")
+
+    data class StudyPeriod(
+        val type: String,
+        val number: String,
+        val title: String,
+        val startDate: String,
+        val endDate: String
+    )
+
+    private data class SubjectGrades(
+        var year: String? = null,
+        val byPeriod: MutableMap<String, String> = mutableMapOf()
+    )
+
+    private data class FinalGrades(
+        val periods: List<StudyPeriod>,
+        val bySubject: Map<String, SubjectGrades>
+    )
+
+    private val periodWords = mapOf(
+        "quarter" to "четверть",
+        "trimester" to "триместр",
+        "semester" to "полугодие",
+        "halfyear" to "полугодие",
+        "module" to "модуль"
+    )
+
+    /** Учебные периоды этого года. Номер в названии считается по порядку дат. */
+    private fun loadStudyPeriods(
+        session: DnevnikRuSession,
+        yearStart: LocalDate,
+        get: (String) -> String
+    ): List<StudyPeriod> {
+        val raw = parseArray(get("edu-groups/${session.groupId}/reporting-periods"))
+        return raw.mapNotNull { period ->
+            val type = period.string("type").lowercase()
+            val start = isoDate(period.string("start").ifEmpty { period.string("startDate") })
+            val end = isoDate(period.string("finish").ifEmpty { period.string("endDate") })
+            if (type !in periodWords || start == null || end == null) return@mapNotNull null
+            if (start.isBefore(yearStart.minusMonths(1))) return@mapNotNull null
+            Triple(type, period.string("number"), start to end)
+        }.groupBy { it.first }.flatMap { (type, sameType) ->
+            sameType.sortedBy { it.third.first }.mapIndexed { index, (_, number, range) ->
+                StudyPeriod(
+                    type = type,
+                    number = number,
+                    title = "${index + 1} ${periodWords.getValue(type)}",
+                    startDate = range.first.toString(),
+                    endDate = range.second.toString()
+                )
+            }
+        }.sortedBy { it.startDate }
+    }
+
+    /**
+     * Итоговые оценки за периоды и за год. Оценка связана с работой (works), а у работы указаны
+     * предмет, тип периода и его номер. Если период определить нельзя, оценку не показываем.
+     */
+    private fun loadFinalGrades(
+        session: DnevnikRuSession,
+        yearStart: LocalDate,
+        get: (String) -> String
+    ): FinalGrades {
+        val periods = loadStudyPeriods(session, yearStart, get)
+        val root = JsonParser.parseString(
+            get("persons/${session.personId}/edu-groups/${session.groupId}/allfinalmarks")
+        )
+        val body = root.obj()
+        check(root.isJsonArray || body?.get("marks")?.isJsonArray == true) {
+            "неожиданный формат (поля: ${body?.let { fieldNames(it) }.orEmpty()})"
+        }
+        val marks = body?.objects("marks") ?: root.asJsonArray.mapNotNull { it.obj() }
+        val works = body?.objects("works").orEmpty().associateBy { it.id() }
+        val bySubject = mutableMapOf<String, SubjectGrades>()
+        var recognized = 0
+        for (mark in marks) {
+            val person = mark.ref("person", "personId")
+            if (person.isNotEmpty() && person != session.personId) continue
+            val value = mark.string("value").trim().ifEmpty { mark.string("textValue").trim() }
+            if (value.isEmpty()) continue
+            val work = works[mark.ref("work", "workId")]
+            fun field(name: String) = work?.string(name).orEmpty().ifEmpty { mark.string(name) }
+            val subjectId = work?.ref("subjectId", "subject").orEmpty()
+                .ifEmpty { mark.ref("subjectId", "subject") }
+            if (subjectId !in session.subjectNames) continue
+            val periodType = field("periodType").lowercase()
+            val workType = field("type").lowercase()
+            if (periodType == "year" || "year" in workType) {
+                bySubject.getOrPut(subjectId) { SubjectGrades() }.year = value
+                recognized++
+                continue
+            }
+            val number = field("periodNumber")
+            val periodId = field("periodId")
+            val period = periods.firstOrNull { periodId.isNotEmpty() && it.number == periodId }
+                ?: periods.firstOrNull { it.type == periodType && number.isNotEmpty() && it.number == number }
+                ?: continue
+            bySubject.getOrPut(subjectId) { SubjectGrades() }.byPeriod[period.title] = value
+            recognized++
+        }
+        check(marks.isEmpty() || recognized > 0) {
+            val sample = works.values.firstOrNull() ?: marks.first()
+            "не удалось определить период (поля: ${fieldNames(sample)})"
+        }
+        return FinalGrades(periods, bySubject)
     }
 
     data class Schedule(
@@ -385,9 +594,7 @@ object DnevnikRuApi {
         pause: () -> Unit,
         get: (String) -> String
     ): List<AttendanceMark> {
-        val entries = parseArray(
-            get("persons/${session.personId}/lesson-log-entries?startDate=$from&endDate=$today")
-        )
+        val entries = loadLessonLog(session, from, today, pause, get)
         var lookups = 0
         return entries.mapNotNull { entry ->
             val status = entry.string("status")
@@ -445,6 +652,79 @@ object DnevnikRuApi {
                 time = time
             )
         }
+    }
+
+    /**
+     * Сервер может отклонить запрос журнала с ошибкой 400. Пробуем по очереди разные формы
+     * запроса: с временем, только с датами, по месяцам и по каждому предмету.
+     */
+    private fun loadLessonLog(
+        session: DnevnikRuSession,
+        from: LocalDate,
+        today: LocalDate,
+        pause: () -> Unit,
+        get: (String) -> String
+    ): List<JsonObject> {
+        val base = "persons/${session.personId}/lesson-log-entries"
+        fun withTime(start: LocalDate, end: LocalDate) =
+            "startDate=${start}T00:00:00&endDate=${end}T23:59:59"
+        val months = generateSequence(from) { it.plusMonths(1) }
+            .takeWhile { !it.isAfter(today) }
+            .map { it to minOf(it.plusMonths(1).minusDays(1), today) }
+            .toList()
+        val attempts: List<() -> List<String>> = listOf(
+            { listOf("$base?${withTime(from, today)}") },
+            { listOf("$base?startDate=$from&endDate=$today") },
+            { months.map { (start, end) -> "$base?${withTime(start, end)}" } },
+            {
+                session.subjectNames.keys.map {
+                    "lesson-log-entries/person/${session.personId}/subject/$it" +
+                        "?from=${from}T00:00:00&to=${today}T23:59:59"
+                }
+            }
+        )
+        var failure: DnevnikRuHttpException? = null
+        for (attempt in attempts) {
+            try {
+                return attempt().flatMap { path ->
+                    pause()
+                    parseArray(get(path))
+                }.distinctBy { it.ref("lesson", "lessonId") }
+            } catch (e: DnevnikRuHttpException) {
+                if (e.needsLogin || (e.code != 400 && e.code != 404)) throw e
+                if (failure == null) failure = e
+            }
+        }
+        throw failure ?: IllegalStateException("нет подходящего запроса")
+    }
+
+    private fun attendanceFromSchedule(
+        lessons: Collection<LessonScheduleItem>,
+        today: LocalDate
+    ): List<AttendanceMark> = lessons.mapNotNull { lesson ->
+        if (lesson.date > today.toString()) return@mapNotNull null
+        val (status, letter) = when (lesson.attendanceStatus) {
+            AttendanceType.ABSENT_UNEXCUSED -> "Absent" to "Н"
+            AttendanceType.ABSENT_ILLNESS -> "Ill" to "Б"
+            AttendanceType.ABSENT_EXCUSED -> "Pass" to "П"
+            AttendanceType.LATE -> "Late" to "Оп"
+            else -> return@mapNotNull null
+        }
+        AttendanceMark(
+            mark = MarkItem(
+                id = "$ATTENDANCE_ID_PREFIX${lesson.id}",
+                subject = lesson.subject,
+                subjectId = lesson.subjectId,
+                value = 0,
+                rawValue = letter,
+                date = lesson.date,
+                createdAt = lesson.date,
+                controlFormName = statusTitle(status)
+            ),
+            status = status,
+            lessonNumber = lesson.lessonNumber,
+            time = lesson.startTime
+        )
     }
 
     private fun statusTitle(status: String): String = when (status) {
@@ -509,9 +789,14 @@ object DnevnikRuApi {
     /** Короткая причина для необязательного раздела, с типом ошибки сервера. */
     private fun shortError(e: Throwable): String = when (e) {
         is DnevnikRuHttpException -> {
-            val type = runCatching { JsonParser.parseString(e.body).asJsonObject.string("type") }.getOrDefault("")
-            "ошибка ${e.code} $type".trim()
+            val body = runCatching { JsonParser.parseString(e.body).asJsonObject }.getOrNull()
+            val type = body?.string("type").orEmpty()
+            val details = body?.string("description").orEmpty().take(120)
+            "ошибка ${e.code} $type".trim() + if (details.isEmpty()) "" else " ($details)"
         }
+        // Сообщения Gson ("Not a JSON ...") содержат тело ответа, их не показываем
+        is IllegalStateException -> e.message?.takeUnless { it.startsWith("Not a JSON") }
+            ?: "не удалось разобрать ответ"
         is java.io.IOException -> "нет связи"
         else -> "не удалось разобрать ответ"
     }
@@ -521,7 +806,8 @@ object DnevnikRuApi {
             "Дневник.ру не дал доступ. Войдите заново и разрешите запрошенные права."
         e is DnevnikRuHttpException -> "Не удалось обновить дневник: ошибка Дневник.ру ${e.code}."
         e is java.io.IOException -> "Не удалось обновить дневник: нет связи с Дневник.ру."
-        e is IllegalStateException && !e.message.isNullOrBlank() -> e.message!!
+        e is IllegalStateException && !e.message.isNullOrBlank() &&
+            !e.message!!.startsWith("Not a JSON") -> e.message!!
         else -> "Не удалось разобрать ответ Дневник.ру."
     }
 }

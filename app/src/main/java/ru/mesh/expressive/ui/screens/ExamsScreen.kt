@@ -1,5 +1,8 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
+import ru.mesh.expressive.ui.components.AppOutlinedButton
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -283,10 +286,10 @@ private fun ExamsResultsTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(top = 6.dp)
                         ) {
-                            FilledTonalButton(onClick = onGoToPrep, shape = PillShape) {
+                            AppFilledTonalButton(onClick = onGoToPrep, shape = PillShape) {
                                 Text("Подготовка")
                             }
-                            OutlinedButton(onClick = onGoToRating, shape = PillShape) {
+                            AppOutlinedButton(onClick = onGoToRating, shape = PillShape) {
                                 Text("Рейтинг")
                             }
                         }
@@ -564,7 +567,7 @@ private fun GovExamCard(
 
             if (!exam.resultUrl.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
-                FilledTonalButton(
+                AppFilledTonalButton(
                     onClick = { onDownloadClick(exam.resultUrl) },
                     shape = PillShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -838,9 +841,9 @@ private fun GovExamDetailBottomSheet(
             }
 
             if (!exam.resultUrl.isNullOrBlank()) {
-                Button(
+                AppButton(
                     onClick = {
-                        if (isDownloading) return@Button
+                        if (isDownloading) return@AppButton
                         isDownloading = true
                         scope.launch {
                             val fileName = "Результаты_${exam.tagLabel}_${exam.name}_${exam.date}.pdf"

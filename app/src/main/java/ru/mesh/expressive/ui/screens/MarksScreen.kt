@@ -1,5 +1,7 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppTextButton
+import androidx.compose.foundation.border
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import androidx.compose.animation.AnimatedVisibility
@@ -183,7 +185,7 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                 // 2) Либо, если periods не возвращены API, финальная оценка принадлежит последней завершенной четверти
                 val isCompletedPeriod = selectedPeriod.endDate.isNotBlank() && selectedPeriod.endDate < today
                 val periodFinalMark = matchingPeriod?.fixedValue
-                    ?: if (isCompletedPeriod && (latestCompletedPeriod == null || selectedPeriod.id == latestCompletedPeriod.id)) {
+                    ?: if (subj.periods.isEmpty() && isCompletedPeriod && (latestCompletedPeriod == null || selectedPeriod.id == latestCompletedPeriod.id)) {
                         subj.finalMark
                     } else null
 
@@ -349,7 +351,7 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                                         text = if (localGpa > 0.0) {
                                             "Локальный расчёт ($periodTag): ${String.format(java.util.Locale.US, "%.2f", localGpa)}"
                                         } else {
-                                            "Средний балл (МЭШ • $periodTag)"
+                                            "Средний балл ($periodTag)"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f)
@@ -452,6 +454,10 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                             subjectSummary = subject,
                             selectedPeriod = selectedPeriod,
                             showWeightedGpa = showWeightedGpa,
+                            // Годовая оценка берётся из полной сводки: при выборе четверти в карточке лежит её итог
+                            yearMark = if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+                                subjectSummaries.firstOrNull { it.subject == subject.subject }?.finalMark
+                            } else null,
                             forceExpanded = expandedSearchSubject == subject.subject,
                             isHighlighted = highlightedSubject == subject.subject,
                             onOpenCalculator = {
@@ -539,7 +545,7 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = { showGpaInfoDialog = false },
                     shape = PillShape
                 ) {
@@ -935,11 +941,79 @@ fun getAttestationColors(value: String?, isDark: Boolean): Pair<Color, Color> {
     }
 }
 
+/** Итоговые оценки по периодам и за год. Появляется, только если хотя бы одна выставлена. */
+@Composable
+private fun FinalGradesStrip(
+    periods: List<SubjectPeriodInfo>,
+    yearMark: String?,
+    selectedPeriodTitle: String,
+    isDark: Boolean
+) {
+    val shown = periods.distinctBy { it.title }
+    if (shown.none { !it.fixedValue.isNullOrBlank() } && yearMark.isNullOrBlank()) return
+    val tiles = shown.map {
+        Triple(
+            ru.mesh.expressive.util.DateUtils.shortenPeriodTitle(it.title),
+            it.fixedValue?.takeIf(String::isNotBlank),
+            it.title == selectedPeriodTitle
+        )
+    } + listOfNotNull(yearMark?.takeIf(String::isNotBlank)?.let { Triple("Год", it, false) })
+
+    Column(modifier = Modifier.padding(top = 12.dp)) {
+        Text(
+            text = "Итоговые оценки",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tiles.forEach { (label, value, selected) ->
+                val (background, foreground) = if (value != null) {
+                    getAttestationColors(value, isDark)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(background)
+                        .then(
+                            if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                            else Modifier
+                        )
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = value ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = foreground,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = foreground.copy(alpha = 0.8f),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SubjectMarksCard(
     subjectSummary: SubjectSummary,
     selectedPeriod: StudyPeriodOption? = null,
     showWeightedGpa: Boolean = true,
+    yearMark: String? = null,
     forceExpanded: Boolean = false,
     isHighlighted: Boolean = false,
     onOpenCalculator: () -> Unit,
@@ -1128,6 +1202,13 @@ fun SubjectMarksCard(
                 }
             }
 
+            FinalGradesStrip(
+                periods = subjectSummary.periods,
+                yearMark = yearMark,
+                selectedPeriodTitle = selectedPeriod?.title.orEmpty(),
+                isDark = isDark
+            )
+
             AnimatedVisibility(visible = isExpanded) {
                 Column(modifier = Modifier.padding(top = 16.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1144,7 +1225,7 @@ fun SubjectMarksCard(
                             fontWeight = FontWeight.SemiBold
                         )
 
-                        TextButton(
+                        AppTextButton(
                             onClick = onOpenCalculator,
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {

@@ -1,5 +1,8 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppOutlinedButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import android.annotation.SuppressLint
@@ -254,7 +257,7 @@ fun AuthScreen(
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    Button(
+                                    AppButton(
                                         onClick = {
                                             if (manualToken.isNotBlank()) {
                                                 coroutineScope.launch {
@@ -326,7 +329,7 @@ fun AuthScreen(
                 }
             },
             confirmButton = {
-                Button(
+                AppButton(
                     onClick = { showHowItWorksDialog = false },
                     shape = PillShape,
                     modifier = Modifier.fillMaxWidth()
@@ -430,7 +433,7 @@ private fun OAuthWaitingView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = onCancel,
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -439,7 +442,7 @@ private fun OAuthWaitingView(
                         Text("Отмена", maxLines = 1, softWrap = false)
                     }
 
-                    Button(
+                    AppButton(
                         onClick = onRetry,
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -456,7 +459,7 @@ private fun OAuthWaitingView(
                 }
 
                 if (showInAppWebViewOption) {
-                    TextButton(
+                    AppTextButton(
                         onClick = onOpenInAppWebView,
                         shape = PillShape,
                         modifier = Modifier.fillMaxWidth()
@@ -648,7 +651,7 @@ private fun WelcomeLandingView(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Button(
+            AppButton(
                 onClick = onLoginPrimaryClick,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -669,7 +672,7 @@ private fun WelcomeLandingView(
             }
 
             if (!selectedRegion.usesMosRuOAuth && !selectedRegion.isGosuslugiProvider && !selectedRegion.isDnevnikRu) {
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = onLoginKauthClick,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -686,7 +689,7 @@ private fun WelcomeLandingView(
                 }
             }
 
-            TextButton(
+            AppTextButton(
                 onClick = onContinueDemoClick,
                 modifier = Modifier.fillMaxWidth(),
                 shape = PillShape
@@ -1040,7 +1043,7 @@ private fun RegionPickerContent(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         )
-                        Button(
+                        AppButton(
                             onClick = { onSelectCustom(customUrlText) },
                             enabled = ru.mesh.expressive.data.remote.RegionRegistry.normalizeBaseUrl(customUrlText) != null,
                             shape = PillShape,
@@ -1104,7 +1107,7 @@ private fun InAppAuthWebView(
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = {
+                    AppButton(onClick = {
                         webViewError = null
                         lastLoadedUrl = null
                         onRetry()
@@ -1112,7 +1115,7 @@ private fun InAppAuthWebView(
                         Text("Повторить")
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = onOpenExternalBrowser) {
+                    AppTextButton(onClick = onOpenExternalBrowser) {
                         Text("Открыть в браузере")
                     }
                 }

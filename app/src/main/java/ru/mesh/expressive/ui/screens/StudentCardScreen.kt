@@ -1,5 +1,7 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -176,7 +178,7 @@ fun StudentCardContent(
                                 title = "Не удалось загрузить билет",
                                 subtitle = error
                             )
-                            Button(
+                            AppButton(
                                 onClick = onRefresh,
                                 shape = PillShape
                             ) {
@@ -624,7 +626,7 @@ private fun StudentCardQrSection(
             }
 
             if (remainingSeconds <= 0 && qr != null) {
-                Button(
+                AppButton(
                     onClick = onRefreshQr,
                     shape = PillShape,
                     modifier = Modifier.fillMaxWidth()
@@ -641,7 +643,7 @@ private fun StudentCardQrSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalButton(
+                    AppFilledTonalButton(
                         onClick = { onCopyVerifyUrl(verifyUrl) },
                         shape = PillShape,
                         modifier = Modifier.weight(1f)
@@ -650,7 +652,7 @@ private fun StudentCardQrSection(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Ссылка", maxLines = 1)
                     }
-                    FilledTonalButton(
+                    AppFilledTonalButton(
                         onClick = { onOpenVerifyUrl(verifyUrl) },
                         shape = PillShape,
                         modifier = Modifier.weight(1f)

@@ -1,5 +1,7 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -363,7 +365,7 @@ private fun StudySectionHeader(
             }
         }
         if (!actionText.isNullOrBlank() && onActionClick != null) {
-            TextButton(onClick = onActionClick) {
+            AppTextButton(onClick = onActionClick) {
                 Text(actionText, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -926,9 +928,9 @@ private fun PortfolioEntityDetailsFullScreen(
                 EntityDetailsTab.FILES -> {
                     items(effectiveFiles, key = { it.id }) { file ->
                         val isBusy = downloadingFileId == file.id
-                        FilledTonalButton(
+                        AppFilledTonalButton(
                             onClick = {
-                                if (isBusy) return@FilledTonalButton
+                                if (isBusy) return@AppFilledTonalButton
                                 downloadingFileId = file.id
                                 scope.launch {
                                     val guid = contingentGuid.ifBlank { "3473f068-8ec0-47a1-920a-a18e75d6c389" }

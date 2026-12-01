@@ -83,6 +83,9 @@ fun <T> ExpressiveChipSegmentedToggle(
         }
     }
 
+    val uiStyle = ru.mesh.expressive.ui.theme.LocalUiStyle.current
+    val onIndicator = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.onPrimary
+
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -167,6 +170,7 @@ fun <T> ExpressiveChipSegmentedToggle(
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(9.dp))
                         .background(MaterialTheme.colorScheme.primary)
+                        .buttonSkin(RoundedCornerShape(9.dp))
                 )
             }
 
@@ -178,7 +182,7 @@ fun <T> ExpressiveChipSegmentedToggle(
                 items.forEachIndexed { index, item ->
                     val isSelected = index == activeVisualIndex
                     val textColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) onIndicator else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
                         label = "chipTextColor"
                     )

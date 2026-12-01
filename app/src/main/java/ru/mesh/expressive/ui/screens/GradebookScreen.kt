@@ -1,5 +1,7 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
@@ -259,7 +261,7 @@ fun GradebookContent(
                                 title = "Не удалось загрузить данные",
                                 subtitle = error
                             )
-                            Button(onClick = onRefresh, shape = PillShape) {
+                            AppButton(onClick = onRefresh, shape = PillShape) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Повторить")
@@ -386,7 +388,7 @@ private fun GradebookHeroCard(
                     }
                 }
 
-                FilledTonalButton(
+                AppFilledTonalButton(
                     onClick = onDownloadPdf,
                     enabled = !isPdfDownloading,
                     shape = PillShape,

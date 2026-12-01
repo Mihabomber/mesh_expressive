@@ -256,7 +256,11 @@ fun ExpressiveIconButton(
         }
     }
 
-    val baseContentColor = if (contentColor != Color.Unspecified) contentColor else LocalContentColor.current
+    // Оформление применяется только к кнопкам с заливкой; простые значки остаются без фона
+    val uiStyle = ru.mesh.expressive.ui.theme.LocalUiStyle.current
+    val skinned = uiStyle.skinsButtons && containerColor != Color.Unspecified && containerColor != Color.Transparent
+    val baseContentColor = if (skinned && uiStyle.gradientEnabled) skinContentColor(uiStyle)
+        else if (contentColor != Color.Unspecified) contentColor else LocalContentColor.current
     val resolvedContentColor = if (enabled) {
         baseContentColor
     } else {
@@ -292,7 +296,13 @@ fun ExpressiveIconButton(
                 }
             }
             .clip(shape)
-            .then(if (containerColor != Color.Unspecified) Modifier.background(containerColor, shape) else Modifier)
+            .then(
+                when {
+                    skinned -> Modifier.buttonSkin(shape, enabled)
+                    containerColor != Color.Unspecified -> Modifier.background(containerColor, shape)
+                    else -> Modifier
+                }
+            )
             .then(if (border != null) Modifier.border(border, shape) else Modifier)
             .combinedClickable(
                 enabled = enabled,

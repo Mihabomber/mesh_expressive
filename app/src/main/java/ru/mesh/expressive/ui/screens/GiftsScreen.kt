@@ -1,5 +1,6 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import androidx.compose.animation.*
@@ -207,7 +208,7 @@ fun GiftsScreen(viewModel: MeshMainViewModel) {
                             }
 
                             // Daily Gift Button
-                            Button(
+                            AppButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.claimDailyGift { message ->
@@ -330,7 +331,7 @@ fun GiftsScreen(viewModel: MeshMainViewModel) {
                                     }
                                 }
 
-                                Button(
+                                AppButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         viewModel.openGiftSend()
@@ -438,7 +439,7 @@ fun GiftsScreen(viewModel: MeshMainViewModel) {
                                 if (isAutoCompleting) {
                                     M3CircularWavyLoader(size = 32.dp, color = MaterialTheme.colorScheme.tertiary)
                                 } else {
-                                    Button(
+                                    AppButton(
                                         onClick = {
                                             viewModel.autoCompleteAllQuests { result ->
                                                 autoResultDialogText = result.message
@@ -1107,7 +1108,7 @@ fun GiftsScreen(viewModel: MeshMainViewModel) {
             title = { Text("Авто-сдача заданий", fontWeight = FontWeight.Bold) },
             text = { Text(autoResultDialogText!!) },
             confirmButton = {
-                Button(onClick = { autoResultDialogText = null }, shape = PillShape) {
+                AppButton(onClick = { autoResultDialogText = null }, shape = PillShape) {
                     Text("Готово")
                 }
             },
@@ -1122,7 +1123,7 @@ fun GiftsScreen(viewModel: MeshMainViewModel) {
             title = { Text("Ежедневный подарок", fontWeight = FontWeight.Bold) },
             text = { Text(claimResultDialogText!!) },
             confirmButton = {
-                Button(onClick = { claimResultDialogText = null }, shape = PillShape) {
+                AppButton(onClick = { claimResultDialogText = null }, shape = PillShape) {
                     Text("Понятно")
                 }
             },
@@ -1228,7 +1229,7 @@ fun ShowcaseGiftCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Button(
+            AppButton(
                 onClick = onSendClick,
                 shape = PillShape,
                 modifier = Modifier

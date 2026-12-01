@@ -1,5 +1,6 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppTextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +44,7 @@ import ru.mesh.expressive.ui.theme.*
 import ru.mesh.expressive.ui.viewmodel.DashboardDay
 import ru.mesh.expressive.ui.viewmodel.MainTab
 import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
+import ru.mesh.expressive.ui.components.displayName
 
 @Composable
 fun DashboardScreen(
@@ -181,7 +183,7 @@ fun DashboardContent(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = onRefresh) {
+                            AppTextButton(onClick = onRefresh) {
                                 Text("Повторить")
                             }
                         }
@@ -258,28 +260,25 @@ fun DashboardContent(
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val initials = "${profile.firstName.firstOrNull() ?: 'М'}${profile.lastName.firstOrNull() ?: 'Э'}"
                     // 7-Sided Cookie Avatar
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(M3Cookie7Shape(7))
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = initials,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp
-                        )
-                    }
+                    ru.mesh.expressive.ui.components.StudentAvatar(
+                        profile = profile,
+                        shape = M3Cookie7Shape(7),
+                        modifier = Modifier.size(64.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        textStyle = MaterialTheme.typography.titleLarge
+                    )
 
                     Spacer(modifier = Modifier.width(16.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (profile.firstName.isNotBlank()) "Привет, ${profile.firstName}!" else if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) "Дневник.ру" else "Дневник МЭШ",
+                            text = if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) {
+                                profile.displayName.ifBlank { "Ученик" }
+                            } else if (profile.firstName.isNotBlank()) "Привет, ${profile.firstName}!" else "Дневник МЭШ",
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -685,7 +684,7 @@ private fun RecentMarksSection(
                     }
                 }
                 if (marks.size > 5) {
-                    TextButton(
+                    AppTextButton(
                         onClick = { expanded = !expanded },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {

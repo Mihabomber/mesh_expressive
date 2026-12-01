@@ -167,7 +167,7 @@ fun TeacherAttachmentsSection(
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            FilledTonalButton(
+                            AppFilledTonalButton(
                                 onClick = {
                                     viewModel.openAttachment(context, fileMat.url.orEmpty(), fileMat.title)
                                 },
@@ -185,7 +185,7 @@ fun TeacherAttachmentsSection(
                             }
                         }
                     } else {
-                        FilledTonalButton(
+                        AppFilledTonalButton(
                             onClick = {
                                 if (!fileMat.url.isNullOrBlank()) {
                                     viewModel.downloadAttachment(context, fileMat.url, fileMat.title, openAfterDownload = false)

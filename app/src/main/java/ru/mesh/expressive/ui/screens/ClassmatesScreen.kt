@@ -1,5 +1,6 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import android.widget.Toast
@@ -146,7 +147,7 @@ fun ClassmatesScreen(viewModel: MeshMainViewModel) {
                         if (classmates.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(14.dp))
                             val context = androidx.compose.ui.platform.LocalContext.current
-                            Button(
+                            AppButton(
                                 onClick = {
                                     val sortedList = classmates.sortedWith(
                                         compareBy(String.CASE_INSENSITIVE_ORDER) { 

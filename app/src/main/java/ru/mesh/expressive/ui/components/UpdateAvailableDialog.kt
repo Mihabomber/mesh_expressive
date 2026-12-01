@@ -333,7 +333,7 @@ fun UpdateAvailableDialog(
             }
         },
         confirmButton = {
-            Button(
+            AppButton(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                         needsPermission = true
@@ -372,7 +372,7 @@ fun UpdateAvailableDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 enabled = !isDownloading,
                 shape = PillShape

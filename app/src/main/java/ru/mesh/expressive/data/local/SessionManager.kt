@@ -447,6 +447,40 @@ class SessionManager(context: Context) {
         get() = prefs.getFloat("card_opacity", 0.75f)
         set(value) = prefs.edit().putFloat("card_opacity", value).apply()
 
+    var uiStyle: ru.mesh.expressive.ui.theme.UiStyle
+        get() {
+            val default = ru.mesh.expressive.ui.theme.UiStyle()
+            return default.copy(
+                gradientEnabled = prefs.getBoolean("ui_gradient_enabled", false),
+                gradientStart = prefs.getInt("ui_gradient_start", default.gradientStart),
+                gradientEnd = prefs.getInt("ui_gradient_end", default.gradientEnd),
+                liquidGlass = prefs.getBoolean("ui_liquid_glass", false),
+                font = runCatching {
+                    ru.mesh.expressive.ui.theme.AppFont.valueOf(prefs.getString("ui_font", null).orEmpty())
+                }.getOrDefault(default.font),
+                customFontPath = prefs.getString("ui_font_path", null).orEmpty(),
+                customFontName = prefs.getString("ui_font_name", null).orEmpty()
+            )
+        }
+        set(value) = prefs.edit()
+            .putBoolean("ui_gradient_enabled", value.gradientEnabled)
+            .putInt("ui_gradient_start", value.gradientStart)
+            .putInt("ui_gradient_end", value.gradientEnd)
+            .putBoolean("ui_liquid_glass", value.liquidGlass)
+            .putString("ui_font", value.font.name)
+            .putString("ui_font_path", value.customFontPath)
+            .putString("ui_font_name", value.customFontName)
+            .apply()
+
+    /** Фото, выбранное пользователем для своего профиля Дневник.ру. */
+    fun localAvatar(personId: String): String? = prefs.getString("local_avatar_$personId", null)
+
+    fun setLocalAvatar(personId: String, uri: String?) {
+        prefs.edit().apply {
+            if (uri == null) remove("local_avatar_$personId") else putString("local_avatar_$personId", uri)
+        }.apply()
+    }
+
     var dockTabsOrder: String
         get() = prefs.getString("dock_tabs_order", "DASHBOARD,SCHEDULE,HOMEWORK,MARKS")
             ?: "DASHBOARD,SCHEDULE,HOMEWORK,MARKS"

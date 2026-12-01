@@ -1,5 +1,6 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -140,7 +141,7 @@ fun MealsScreen(viewModel: MeshMainViewModel) {
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Button(
+                    AppButton(
                         onClick = {
                             uriHandler.openUri("https://moskvenok.mos.ru/payment/")
                         },

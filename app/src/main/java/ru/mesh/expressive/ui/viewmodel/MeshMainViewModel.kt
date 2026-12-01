@@ -1075,6 +1075,55 @@ class MeshMainViewModel(
         _wallpaperBlur.value = clamped
     }
 
+    private val _uiStyle = MutableStateFlow(sessionManager.uiStyle)
+    val uiStyle: StateFlow<ru.mesh.expressive.ui.theme.UiStyle> = _uiStyle.asStateFlow()
+
+    fun updateUiStyle(change: (ru.mesh.expressive.ui.theme.UiStyle) -> ru.mesh.expressive.ui.theme.UiStyle) {
+        val next = change(_uiStyle.value)
+        _uiStyle.value = next
+        sessionManager.uiStyle = next
+    }
+
+    fun importFont(context: android.content.Context, uri: android.net.Uri, onResult: (Boolean) -> Unit) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val font = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ru.mesh.expressive.data.local.UserFiles.importFont(appContext, uri)
+            }
+            if (font != null) {
+                updateUiStyle {
+                    it.copy(
+                        font = ru.mesh.expressive.ui.theme.AppFont.CUSTOM,
+                        customFontPath = font.path,
+                        customFontName = font.name
+                    )
+                }
+            }
+            onResult(font != null)
+        }
+    }
+
+    fun hasLocalAvatar(): Boolean = sessionManager.localAvatar(studentProfile.value.id) != null
+
+    fun setLocalAvatar(context: android.content.Context, uri: android.net.Uri, onResult: (Boolean) -> Unit) {
+        val appContext = context.applicationContext
+        val owner = studentProfile.value.id
+        if (owner.isBlank()) return onResult(false)
+        viewModelScope.launch {
+            val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ru.mesh.expressive.data.local.UserFiles.importAvatar(appContext, uri, owner)
+            }
+            if (saved != null && studentProfile.value.id == owner) repository.applyLocalAvatar(saved)
+            onResult(saved != null)
+        }
+    }
+
+    fun removeLocalAvatar(context: android.content.Context) {
+        ru.mesh.expressive.data.local.UserFiles.deleteAvatar(context.applicationContext, studentProfile.value.id)
+        repository.applyLocalAvatar(null)
+        refreshData()
+    }
+
     fun toggleTranslucentCards(enabled: Boolean) {
         sessionManager.isTranslucentCards = enabled
         _isTranslucentCards.value = enabled

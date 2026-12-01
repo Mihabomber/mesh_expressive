@@ -497,7 +497,7 @@ fun OnboardingGuideOverlay(
                                 )
                             }
 
-                            TextButton(
+                            AppTextButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onDismiss()
@@ -611,7 +611,7 @@ fun OnboardingGuideOverlay(
                                     enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.9f),
                                     exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.9f)
                                 ) {
-                                    FilledTonalButton(
+                                    AppFilledTonalButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             if (currentStepIndex > 0) currentStepIndex--
@@ -630,7 +630,7 @@ fun OnboardingGuideOverlay(
                                     }
                                 }
 
-                                Button(
+                                AppButton(
                                     onClick = {
                                         haptic.performHapticFeedback(
                                             if (isLastStep) HapticFeedbackType.LongPress

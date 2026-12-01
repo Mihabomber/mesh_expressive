@@ -366,7 +366,7 @@ fun WallpaperCropDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { if (!isSaving) onDismiss() },
                         enabled = !isSaving,
                         shape = CircleShape,
@@ -380,10 +380,10 @@ fun WallpaperCropDialog(
                         )
                     }
 
-                    Button(
+                    AppButton(
                         onClick = {
-                            val bmp = sourceBitmap ?: return@Button
-                            if (isSaving) return@Button
+                            val bmp = sourceBitmap ?: return@AppButton
+                            if (isSaving) return@AppButton
                             isSaving = true
                             val stretchMode = selectedCropMode.first == "STRETCH"
                             scope.launch {

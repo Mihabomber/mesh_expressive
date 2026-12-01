@@ -90,7 +90,7 @@ fun TokenRefreshOverlay(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = onDismiss,
                     shape = PillShape,
                     modifier = Modifier.fillMaxWidth()
@@ -130,7 +130,7 @@ fun ReAuthDialog(
             Text("Срок действия сессии завершился. Пожалуйста, выполните повторный вход.")
         },
         confirmButton = {
-            Button(
+            AppButton(
                 onClick = onReAuth,
                 shape = PillShape
             ) {
@@ -138,7 +138,7 @@ fun ReAuthDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss
             ) {
                 Text("Позже (кэш)")

@@ -158,6 +158,9 @@ fun ExpressiveCapsuleDock(
     val effectColorSpring = remember { spring<Color>(dampingRatio = 1.0f, stiffness = 1600f) }
     val effectFloatSpring = remember { spring<Float>(dampingRatio = 1.0f, stiffness = 1600f) }
 
+    val uiStyle = ru.mesh.expressive.ui.theme.LocalUiStyle.current
+    val gradientContent = skinContentColor(uiStyle)
+
     val borderStroke = BorderStroke(
         width = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
@@ -174,6 +177,10 @@ fun ExpressiveCapsuleDock(
         Surface(
             modifier = Modifier
                 .height(62.dp)
+                .then(
+                    if (uiStyle.liquidGlass) Modifier.buttonSkin(CircleShape, filled = false)
+                    else Modifier
+                )
                 .onGloballyPositioned { coords ->
                     dockWidth = coords.size.width.toFloat()
                 }
@@ -224,7 +231,8 @@ fun ExpressiveCapsuleDock(
                 },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 6.dp,
+            // Тень под полупрозрачной панелью выглядит грязно
+            shadowElevation = if (uiStyle.liquidGlass) 0.dp else 6.dp,
             border = borderStroke
         ) {
             Row(
@@ -246,7 +254,9 @@ fun ExpressiveCapsuleDock(
                         label = "capsulePillColor_${tab.name}"
                     )
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) {
+                        targetValue = if (isSelected && uiStyle.gradientEnabled) {
+                            gradientContent
+                        } else if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -274,6 +284,7 @@ fun ExpressiveCapsuleDock(
                                 scaleY = activeScale
                             }
                             .clip(CircleShape)
+                            .then(if (isSelected && uiStyle.skinsButtons) Modifier.buttonSkin(CircleShape) else Modifier)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -282,7 +293,7 @@ fun ExpressiveCapsuleDock(
                                 onTabSelected(tab)
                             },
                         shape = CircleShape,
-                        color = pillColor
+                        color = if (isSelected && uiStyle.gradientEnabled) Color.Transparent else pillColor
                     ) {
                         Row(
                             modifier = Modifier
@@ -335,17 +346,18 @@ fun ExpressiveCapsuleDock(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onRightActionClick()
                 },
-                modifier = Modifier.size(62.dp),
+                modifier = Modifier.size(62.dp)
+                    .then(if (uiStyle.skinsButtons) Modifier.buttonSkin(CircleShape) else Modifier),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 6.dp,
+                color = if (uiStyle.skinsButtons) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = if (uiStyle.skinsButtons) 0.dp else 6.dp,
                 border = borderStroke
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = actionIcon,
                         contentDescription = actionDesc,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (uiStyle.gradientEnabled) gradientContent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
                 }

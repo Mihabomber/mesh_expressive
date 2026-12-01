@@ -420,13 +420,13 @@ fun TestExecutionWebViewDialog(viewModel: MeshMainViewModel) {
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = {
+                                    AppButton(onClick = {
                                         loadErrorText = null
                                         webViewRef?.reload()
                                     }) {
                                         Text("Повторить")
                                     }
-                                    OutlinedButton(onClick = {
+                                    AppOutlinedButton(onClick = {
                                         try {
                                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
                                             context.startActivity(intent)

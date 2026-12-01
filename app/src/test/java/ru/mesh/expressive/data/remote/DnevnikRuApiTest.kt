@@ -150,6 +150,92 @@ class DnevnikRuApiTest {
     }
 
     @Test
+    fun finalGradesAreMatchedToPeriodsAndYear() {
+        val server = fakeServer()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            when {
+                path.endsWith("/reporting-periods") ->
+                    """[{"number":1,"type":"Quarter","start":"2026-11-05T00:00:00","finish":"2026-12-29T00:00:00"},
+                        {"number":0,"type":"Quarter","start":"2026-09-01T00:00:00","finish":"2026-10-25T00:00:00"},
+                        {"number":0,"type":"Quarter","start":"2025-09-01T00:00:00","finish":"2025-10-25T00:00:00"}]"""
+                path.endsWith("/allfinalmarks") ->
+                    """{"works":[{"id":1,"subjectId":1,"periodType":"Quarter","periodNumber":0},
+                            {"id":2,"subjectId":1,"periodType":"Year","periodNumber":0},
+                            {"id":3,"subjectId":2,"periodType":"Quarter","periodNumber":7}],
+                        "marks":[{"work":1,"person":100,"value":"4"},{"work":2,"person":100,"value":"5"},
+                            {"work":3,"person":100,"value":"3"},{"work":1,"person":999,"value":"2"}]}"""
+                else -> server(path)
+            }
+        }
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
+        val algebra = diary.subjects.first { it.subject == "Алгебра" }
+        assertEquals(listOf("1 четверть", "2 четверть"), algebra.periods.map { it.title })
+        assertEquals(listOf("4", null), algebra.periods.map { it.fixedValue })
+        assertEquals("5", algebra.finalMark)
+        // Период с незнакомым номером не угадываем
+        val physics = diary.subjects.first { it.subject == "Физика" }
+        assertNull(physics.finalMark)
+        assertTrue(physics.periods.all { it.fixedValue == null })
+    }
+
+    @Test
+    fun unknownFinalGradeFormatIsReportedWithFieldNames() {
+        val server = fakeServer()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            if (path.endsWith("/allfinalmarks")) """{"items":[]}""" else server(path)
+        }
+        assertTrue(diary.warnings.single(), "items" in diary.warnings.single())
+        assertTrue(diary.subjects.isNotEmpty())
+    }
+
+    @Test
+    fun nameAndPhotoComeFromOwnPersonCard() {
+        val server = fakeServer()
+        val requested = mutableListOf<String>()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            requested += path
+            when (path) {
+                "users/me/context" -> server(path).replace("\"firstName\":\"Тест\",\"lastName\":\"Ученик\",", "")
+                "persons/100" -> """{"id":100,"firstName":"Анна","lastName":"Проверкина"}"""
+                "users/me" -> """{"id":5,"photoMedium":"http://static.example/a.jpg"}"""
+                else -> server(path)
+            }
+        }
+        assertEquals("Анна", diary.profile.firstName)
+        assertEquals("Проверкина", diary.profile.lastName)
+        assertEquals("https://static.example/a.jpg", diary.profile.avatarUrl)
+        // Карточки других людей не запрашиваются
+        assertEquals(listOf("persons/100"), requested.filter { Regex("persons/\\d+").matches(it) })
+    }
+
+    @Test
+    fun rejectedLessonLogRequestFallsBackToOtherForms() {
+        val server = fakeServer()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            if ("/lesson-log-entries?" in path && "T00:00:00" in path) {
+                throw DnevnikRuHttpException(400, """{"type":"invalidRequest"}""")
+            }
+            server(path)
+        }
+        assertTrue(diary.warnings.toString(), diary.warnings.isEmpty())
+        assertEquals(2, diary.attendance!!.totalAbsenceLessons)
+    }
+
+    @Test
+    fun scheduleProvidesAbsencesWhenLessonLogIsUnavailable() {
+        val server = fakeServer()
+        val diary = DnevnikRuApi.loadDiary(today) { path ->
+            if ("lesson-log-entries" in path) {
+                throw DnevnikRuHttpException(400, """{"type":"invalidRequest","description":"bad date"}""")
+            }
+            server(path)
+        }
+        assertEquals(1, diary.attendance!!.totalAbsenceLessons)
+        assertTrue(diary.warnings.any { "bad date" in it })
+        assertTrue(diary.warnings.any { "две недели" in it })
+    }
+
+    @Test
     fun ivanovoShowsOnlyWorkingTabs() {
         val ivanovo = RegionRegistry.findById(37)
         assertTrue(ivanovo.isDnevnikRu)

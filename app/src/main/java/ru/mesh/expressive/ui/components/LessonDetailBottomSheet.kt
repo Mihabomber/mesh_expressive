@@ -624,7 +624,7 @@ fun LessonDetailBottomSheet(viewModel: MeshMainViewModel) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FilledTonalButton(
+                                AppFilledTonalButton(
                                     onClick = {
                                         photoPickerLauncher.launch(
                                             androidx.activity.result.PickVisualMediaRequest(
@@ -820,7 +820,7 @@ fun LessonDetailBottomSheet(viewModel: MeshMainViewModel) {
                                             )
                                         }
                                     }
-                                    FilledTonalButton(
+                                    AppFilledTonalButton(
                                         onClick = { viewModel.openMarkDetails(markItem) },
                                         shape = PillShape
                                     ) {
@@ -903,7 +903,7 @@ fun LessonDetailBottomSheet(viewModel: MeshMainViewModel) {
                                         )
                                     }
                                 }
-                                FilledTonalButton(
+                                AppFilledTonalButton(
                                     onClick = { viewModel.openMarkDetails(lesson) },
                                     shape = PillShape
                                 ) {
@@ -1850,7 +1850,7 @@ fun DigitalTestMaterialRow(
         }
         if (!testMat.url.isNullOrBlank()) {
             if (hasCompletionStatus) {
-                FilledTonalButton(
+                AppFilledTonalButton(
                     onClick = { onOpen(testMat.url) },
                     shape = PillShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
@@ -1858,7 +1858,7 @@ fun DigitalTestMaterialRow(
                     Text("Открыть", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Button(
+                AppButton(
                     onClick = { onOpen(testMat.url) },
                     shape = PillShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)

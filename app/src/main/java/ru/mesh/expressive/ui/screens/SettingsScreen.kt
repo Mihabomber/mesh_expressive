@@ -1,5 +1,9 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
+import ru.mesh.expressive.ui.components.AppOutlinedButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -112,6 +116,7 @@ fun SettingsScreen(
     val wallpaperBlur by viewModel.wallpaperBlur.collectAsState()
     val isTranslucentCards by viewModel.isTranslucentCards.collectAsState()
     val cardOpacity by viewModel.cardOpacity.collectAsState()
+    val uiStyle by viewModel.uiStyle.collectAsState()
     val dockTabs by viewModel.dockTabs.collectAsState()
     val drawerVisibleTabs by viewModel.drawerVisibleTabs.collectAsState()
     val isCollegeRegion by viewModel.isCollegeRegion.collectAsState()
@@ -160,6 +165,42 @@ fun SettingsScreen(
                 isAvatarLoading = false
             }
         }
+    }
+
+    // Для Дневник.ру фото выбирается из галереи и хранится только в приложении
+    var showLocalAvatarDialog by remember { mutableStateOf(false) }
+    val localAvatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            viewModel.setLocalAvatar(context, uri) { saved ->
+                if (!saved) Toast.makeText(context, "Не удалось открыть это фото", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    fun openAvatar() {
+        when {
+            !isDnevnikRu -> showAvatarDialog = true
+            viewModel.hasLocalAvatar() -> showLocalAvatarDialog = true
+            else -> localAvatarPicker.launch("image/*")
+        }
+    }
+    if (showLocalAvatarDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocalAvatarDialog = false },
+            title = { Text("Фото профиля") },
+            text = { Text("Фото хранится только в этом приложении и никуда не отправляется.") },
+            confirmButton = {
+                AppTextButton(onClick = {
+                    showLocalAvatarDialog = false
+                    localAvatarPicker.launch("image/*")
+                }) { Text("Выбрать другое") }
+            },
+            dismissButton = {
+                AppTextButton(onClick = {
+                    showLocalAvatarDialog = false
+                    viewModel.removeLocalAvatar(context)
+                }) { Text("Убрать") }
+            }
+        )
     }
 
     val settingsTabs = remember {
@@ -251,33 +292,13 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .size(60.dp)
-                                .clickable(enabled = !isDnevnikRu) { showAvatarDialog = true }
+                                .clickable(enabled = viewModel.isLoggedIn || !isDnevnikRu) { openAvatar() }
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .align(Alignment.Center)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!profile.avatarUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = profile.avatarUrl,
-                                        contentDescription = "Аватар",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    val initials = "${profile.firstName.firstOrNull() ?: 'М'}${profile.lastName.firstOrNull() ?: 'Э'}"
-                                    Text(
-                                        text = initials,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                            StudentAvatar(
+                                profile = profile,
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp).align(Alignment.Center)
+                            )
 
                             Surface(
                                 shape = CircleShape,
@@ -303,7 +324,7 @@ fun SettingsScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (viewModel.isLoggedIn) "${profile.firstName} ${profile.lastName}" else "Демо-режим",
+                                text = if (viewModel.isLoggedIn) profile.displayName.ifBlank { "Ученик" } else "Демо-режим",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -348,23 +369,29 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (!isDnevnikRu) Surface(
-                        onClick = { showAvatarDialog = true },
-                        modifier = Modifier.weight(1f),
+                    if (viewModel.isLoggedIn || !isDnevnikRu) Surface(
+                        onClick = { openAvatar() },
+                        modifier = Modifier.weight(1f).buttonSkin(RoundedCornerShape(
+                            topStart = 6.dp,
+                            topEnd = 6.dp,
+                            bottomStart = 24.dp,
+                            bottomEnd = if (viewModel.isLoggedIn) 6.dp else 24.dp
+                        )),
                         shape = RoundedCornerShape(
                             topStart = 6.dp,
                             topEnd = 6.dp,
                             bottomStart = 24.dp,
                             bottomEnd = if (viewModel.isLoggedIn) 6.dp else 24.dp
                         ),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                        color = if (uiStyle.skinsButtons) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.onSurface
                     ) {
                         Row(
                             modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Аватар", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
@@ -373,16 +400,17 @@ fun SettingsScreen(
                     if (viewModel.isLoggedIn) {
                         Surface(
                             onClick = { showClassInfoDialog = true },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).buttonSkin(RoundedCornerShape(6.dp)),
                             shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            color = if (uiStyle.skinsButtons) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.onSurface
                         ) {
                             Row(
                                 modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Info, contentDescription = null, tint = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Класс", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
@@ -390,16 +418,17 @@ fun SettingsScreen(
 
                         Surface(
                             onClick = { showTokenDialog = true },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).buttonSkin(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 24.dp)),
                             shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            color = if (uiStyle.skinsButtons) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.onSurface
                         ) {
                             Row(
                                 modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Key, contentDescription = null, tint = if (uiStyle.gradientEnabled) skinContentColor(uiStyle) else MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Токен", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
@@ -506,6 +535,55 @@ fun SettingsScreen(
                     index = 6,
                     count = 7
                 )
+            }
+        }
+
+        // Section: Оформление по желанию. Всё выключено по умолчанию
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SettingsSectionHeader("Кнопки, стекло и шрифт")
+                ExpressiveSegmentedCard(index = 0, count = 3) {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Gradient,
+                        title = "Градиент на кнопках",
+                        subtitle = "Любые два цвета на всех кнопках",
+                        isChecked = uiStyle.gradientEnabled,
+                        onCheckedChange = { on -> viewModel.updateUiStyle { it.copy(gradientEnabled = on) } }
+                    )
+                    if (uiStyle.gradientEnabled) {
+                        GradientEditor(style = uiStyle, onChange = { viewModel.updateUiStyle(it) })
+                    }
+                }
+                ExpressiveSegmentedCard(index = 1, count = 3) {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.WaterDrop,
+                        title = "Жидкое стекло",
+                        subtitle = "Блики и прозрачность на кнопках, карточках и панели",
+                        isChecked = uiStyle.liquidGlass,
+                        onCheckedChange = { on -> viewModel.updateUiStyle { it.copy(liquidGlass = on) } }
+                    )
+                }
+                ExpressiveSegmentedCard(index = 2, count = 3) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsIconBadge(icon = Icons.Rounded.TextFields)
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text("Шрифт", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Стандартный, Unbounded или свой файл", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    FontPicker(
+                        style = uiStyle,
+                        onSelect = { font -> viewModel.updateUiStyle { it.copy(font = font) } },
+                        onFilePicked = { uri ->
+                            viewModel.importFont(context, uri) { loaded ->
+                                if (!loaded) {
+                                    Toast.makeText(context, "Это не похоже на файл шрифта TTF или OTF", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    )
+                }
             }
         }
 
@@ -877,7 +955,7 @@ fun SettingsScreen(
                         )
                     }
                     ExpressiveSegmentedCard(index = 4, count = 5) {
-                        FilledTonalButton(
+                        AppFilledTonalButton(
                             onClick = {
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
                                     !ru.mesh.expressive.util.MarksNotificationManager.hasNotificationPermission(context)
@@ -926,7 +1004,10 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             SettingsIconBadge(icon = Icons.Rounded.Sync)
                             Spacer(modifier = Modifier.width(14.dp))
                             Column {
@@ -941,6 +1022,8 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "$autoRefreshMinutes мин",
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
@@ -948,7 +1031,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    FilledTonalButton(
+                    AppFilledTonalButton(
                         onClick = { viewModel.refreshData() },
                         modifier = Modifier.fillMaxWidth(),
                         shape = PillShape,
@@ -989,7 +1072,7 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Rounded.VpnLock,
                         title = "Обход VPN для МЭШ",
-                        subtitle = "Пускать запросы напрямую, чтобы МЭШ и Госуслуги работали при включённом VPN",
+                        subtitle = if (isDnevnikRu) "Пускать запросы напрямую, чтобы дневник работал при включённом VPN" else "Пускать запросы напрямую, чтобы МЭШ и Госуслуги работали при включённом VPN",
                         isChecked = bypassVpnForNetwork,
                         onCheckedChange = { viewModel.toggleBypassVpn(context, it) }
                     )
@@ -1037,7 +1120,7 @@ fun SettingsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        FilledTonalButton(
+                        AppFilledTonalButton(
                             onClick = {
                                 val dump = ru.mesh.expressive.util.RegionDiagnosticsLog.dump(viewModel.sessionManager)
                                 clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(dump))
@@ -1093,7 +1176,7 @@ fun SettingsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        OutlinedButton(
+                        AppOutlinedButton(
                             onClick = { showResetConfirmDialog = true },
                             shape = PillShape,
                             colors = ButtonDefaults.outlinedButtonColors(
@@ -1145,7 +1228,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(
+                AppButton(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(profile.classUid))
                         Toast.makeText(context, "Class UID скопирован", Toast.LENGTH_SHORT).show()
@@ -1157,7 +1240,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClassInfoDialog = false }) {
+                AppTextButton(onClick = { showClassInfoDialog = false }) {
                     Text("Закрыть")
                 }
             },
@@ -1262,7 +1345,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(
+                AppButton(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(token))
                         Toast.makeText(context, "Токен скопирован в буфер обмена", Toast.LENGTH_SHORT).show()
@@ -1276,7 +1359,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTokenDialog = false }) {
+                AppTextButton(onClick = { showTokenDialog = false }) {
                     Text("Закрыть")
                 }
             },
@@ -1291,7 +1374,7 @@ fun SettingsScreen(
             title = { Text("Сбросить данные?", fontWeight = FontWeight.Bold) },
             text = { Text("Вы выйдете из аккаунта, а локальные настройки и кэш будут полностью удалены.") },
             confirmButton = {
-                Button(
+                AppButton(
                     onClick = {
                         showResetConfirmDialog = false
                         viewModel.clearCache()
@@ -1303,7 +1386,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirmDialog = false }) {
+                AppTextButton(onClick = { showResetConfirmDialog = false }) {
                     Text("Отмена")
                 }
             },
@@ -1354,22 +1437,12 @@ fun SettingsScreen(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (!profile.avatarUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = profile.avatarUrl,
-                                contentDescription = "Аватар",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            val initials = "${profile.firstName.firstOrNull() ?: 'М'}${profile.lastName.firstOrNull() ?: 'Э'}"
-                            Text(
-                                text = initials,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        StudentAvatar(
+                            profile = profile,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxSize(),
+                            textStyle = MaterialTheme.typography.headlineMedium
+                        )
 
                         if (isAvatarLoading) {
                             Box(
@@ -1402,7 +1475,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    Button(
+                    AppButton(
                         onClick = { photoPicker.launch("image/*") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = PillShape,
@@ -1419,7 +1492,7 @@ fun SettingsScreen(
 
                     if (!profile.avatarUrl.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        AppOutlinedButton(
                             onClick = {
                                 isAvatarLoading = true
                                 viewModel.deleteAvatar {
@@ -1445,7 +1518,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = { showAvatarDialog = false },
                     enabled = !isAvatarLoading
                 ) {
@@ -2217,7 +2290,7 @@ private fun GpaTargetScoreDialog(
             }
         },
         confirmButton = {
-            Button(
+            AppButton(
                 onClick = submit,
                 enabled = isValid,
                 shape = PillShape
@@ -2226,7 +2299,7 @@ private fun GpaTargetScoreDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 shape = PillShape
             ) {

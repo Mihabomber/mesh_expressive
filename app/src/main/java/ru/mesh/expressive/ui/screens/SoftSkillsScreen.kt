@@ -1,5 +1,9 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppFilledTonalButton
+import ru.mesh.expressive.ui.components.AppOutlinedButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -276,7 +280,7 @@ fun SoftSkillsScreenContent(
                             title = "Данных за период нет",
                             subtitle = "Учителя и ученик ещё не заполнили анкету SoftSkills за выбранный период."
                         )
-                        FilledTonalButton(
+                        AppFilledTonalButton(
                             onClick = onRefresh,
                             shape = PillShape
                         ) {
@@ -355,7 +359,7 @@ fun SoftSkillsScreenContent(
                 Text("Будет отправлен DELETE /survey/${state.studentSurveyId} за период «${state.selectedPeriod?.periodName.orEmpty()}».")
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = {
                         showDeleteConfirm = false
                         onDeleteSurvey()
@@ -365,7 +369,7 @@ fun SoftSkillsScreenContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
+                AppTextButton(onClick = { showDeleteConfirm = false }) {
                     Text("Отмена")
                 }
             },
@@ -478,7 +482,7 @@ private fun SoftSkillsHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
+                    AppButton(
                         onClick = onOpenSurvey,
                         enabled = !state.isSaving,
                         shape = PillShape,
@@ -501,7 +505,7 @@ private fun SoftSkillsHeroCard(
                     }
 
                     if (state.studentSurveyId != null) {
-                        OutlinedButton(
+                        AppOutlinedButton(
                             onClick = onRequestDelete,
                             enabled = !state.isSaving,
                             shape = PillShape,
@@ -1237,7 +1241,7 @@ private fun SelfEvaluationModalSheet(
                 }
             }
 
-            Button(
+            AppButton(
                 onClick = { onSubmit(selectedMap.toMap()) },
                 enabled = !state.isSaving && selectedMap.isNotEmpty(),
                 shape = PillShape,

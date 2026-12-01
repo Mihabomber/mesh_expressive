@@ -75,6 +75,7 @@ fun MeshExpressiveTheme(
     translucentCards: Boolean = false,
     cardAlpha: Float = 0.75f,
     hasWallpaper: Boolean = false,
+    uiStyle: UiStyle = UiStyle(),
     content: @Composable () -> Unit
 ) {
     val baseColorScheme = when {
@@ -114,8 +115,9 @@ fun MeshExpressiveTheme(
         baseColorScheme
     }
 
-    val translucentColorScheme = if (translucentCards) {
-        val clampedAlpha = cardAlpha.coerceIn(0.35f, 1f)
+    val translucentColorScheme = if (translucentCards || uiStyle.liquidGlass) {
+        // Для стекла без своей прозрачности карточек берём умеренную, чтобы текст читался
+        val clampedAlpha = if (translucentCards) cardAlpha.coerceIn(0.35f, 1f) else 0.68f
         amoledColorScheme.copy(
             surfaceContainerLowest = amoledColorScheme.surfaceContainerLowest.copy(alpha = clampedAlpha),
             surfaceContainerLow = amoledColorScheme.surfaceContainerLow.copy(alpha = clampedAlpha),
@@ -128,7 +130,7 @@ fun MeshExpressiveTheme(
         amoledColorScheme
     }
 
-    val colorScheme = if (hasWallpaper) {
+    val colorScheme = if (hasWallpaper || uiStyle.liquidGlass) {
         translucentColorScheme.copy(
             background = Color.Transparent,
             surface = Color.Transparent
@@ -170,9 +172,23 @@ fun MeshExpressiveTheme(
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material.ripple.LocalRippleTheme provides customRippleTheme
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            content = content
-        )
+        val fontFamily = androidx.compose.runtime.remember(uiStyle.font, uiStyle.customFontPath) {
+            fontFamilyFor(uiStyle)
+        }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        // Unbounded заметно шире обычного шрифта, поэтому чуть уменьшаем текст
+        val textScale = if (uiStyle.font == AppFont.UNBOUNDED) 0.9f else 1f
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalUiStyle provides uiStyle,
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                density.density, density.fontScale * textScale
+            )
+        ) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = androidx.compose.runtime.remember(fontFamily) { typographyFor(fontFamily) },
+                content = content
+            )
+        }
     }
 }

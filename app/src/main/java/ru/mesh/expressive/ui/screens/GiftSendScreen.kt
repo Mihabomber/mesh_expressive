@@ -1,5 +1,7 @@
 package ru.mesh.expressive.ui.screens
 
+import ru.mesh.expressive.ui.components.AppButton
+import ru.mesh.expressive.ui.components.AppTextButton
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 
 import androidx.activity.compose.BackHandler
@@ -295,7 +297,7 @@ fun GiftSendScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Button(
+                    AppButton(
                         onClick = {
                             if (canSend) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -454,7 +456,7 @@ fun GiftSendScreen(
                                 }
                             }
 
-                            TextButton(
+                            AppTextButton(
                                 onClick = { isChangingGift = true },
                                 shape = PillShape
                             ) {
@@ -478,7 +480,7 @@ fun GiftSendScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             if (selectedGift != null) {
-                                TextButton(onClick = { isChangingGift = false }) {
+                                AppTextButton(onClick = { isChangingGift = false }) {
                                     Text("Скрыть")
                                 }
                             }
@@ -1021,7 +1023,7 @@ fun GiftSendScreen(
             },
             text = { Text(resultDialogText.orEmpty()) },
             confirmButton = {
-                Button(
+                AppButton(
                     onClick = {
                         val wasSuccess = isSuccessResult
                         resultDialogText = null
