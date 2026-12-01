@@ -237,8 +237,11 @@ object GosuslugiMapper {
         return AttendanceSummary(
             totalLessons = totalLessons,
             attendedLessons = attendedLessons,
-            excusedAbsences = dayRecords.count { it.isExcused },
-            unexcusedAbsences = dayRecords.count { !it.isExcused },
+            // Считаем уроки, а не дни; опоздания не относятся к пропускам
+            excusedAbsences = dayRecords.sumOf { day -> day.missedLessons.count { it.isExcused } },
+            unexcusedAbsences = dayRecords.sumOf { day ->
+                day.missedLessons.count { !it.isExcused && it.reason != "Опоздание" }
+            },
             percentage = pct,
             totalAbsenceLessons = totalSkipped,
             illnessAbsences = dayRecords.count { it.hasIllness },
@@ -705,9 +708,13 @@ object GosuslugiMapper {
         val matchedTest = if (!targetStudentId.isNullOrBlank()) {
             dto.studentsTest?.firstOrNull { it.studentId == targetStudentId }
         } else null
-        val raw = dto.markValue1?.trim()
-            ?: matchedTest?.markValue1?.trim()
-            ?: dto.studentsTest?.firstOrNull()?.markValue1?.trim()
+        // Пустая строка не считается оценкой. Без ID ученика берём первую вложенную запись,
+        // а при заданном ID чужую оценку не подставляем никогда.
+        val raw = dto.markValue1?.trim()?.takeIf { it.isNotBlank() }
+            ?: matchedTest?.markValue1?.trim()?.takeIf { it.isNotBlank() }
+            ?: (if (targetStudentId.isNullOrBlank()) {
+                dto.studentsTest?.firstOrNull()?.markValue1?.trim()?.takeIf { it.isNotBlank() }
+            } else null)
             ?: ""
         if (raw.isBlank()) return ParsedMark(null, "", false)
 

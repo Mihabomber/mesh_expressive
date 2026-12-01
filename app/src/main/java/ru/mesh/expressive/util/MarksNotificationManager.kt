@@ -166,6 +166,9 @@ object MarksNotificationManager {
             val allowedValues = sessionManager.marksNotifyValues
             val showDetails = sessionManager.marksNotifyShowDetails
             val eventsToShow = mutableListOf<Triple<String, String, String>>()
+            // ID события для каждого элемента eventsToShow, чтобы не терять непоказанные
+            val showIds = mutableListOf<String>()
+            var lastId = ""
 
             for (el in arr) {
                 if (!el.isJsonObject) continue
@@ -173,8 +176,10 @@ object MarksNotificationManager {
                 val eventId = obj.get("id")?.asString
                     ?: obj.get("event_id")?.asString
                     ?: "${obj.get("event_type")?.asString}_${obj.get("datetime")?.asString}_${obj.get("subject_name")?.asString}"
+                if (eventsToShow.size > showIds.size) showIds.add(lastId)
                 if (eventId in seen) continue
                 seen.add(eventId)
+                lastId = eventId
 
                 if (isInitialBaseline) continue
 
@@ -217,6 +222,11 @@ object MarksNotificationManager {
                 }
             }
 
+            if (eventsToShow.size > showIds.size) showIds.add(lastId)
+            val canNotify = hasNotificationPermission(context) && !isQuietHoursNow(sessionManager)
+            val limit = if (canNotify) 8 else 0
+            // Что не показано сейчас (тихие часы, нет разрешения, больше 8), останется непрочитанным
+            if (!isInitialBaseline) seen.removeAll(showIds.drop(limit).toSet())
             sessionManager.marksNotifySeenIds = seen
             if (isInitialBaseline) {
                 sessionManager.marksNotifyBaselineInitialized = true

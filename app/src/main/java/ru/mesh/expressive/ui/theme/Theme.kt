@@ -177,7 +177,7 @@ fun MeshExpressiveTheme(
         }
         val density = androidx.compose.ui.platform.LocalDensity.current
         // Unbounded заметно шире обычного шрифта, поэтому чуть уменьшаем текст
-        val textScale = if (uiStyle.font == AppFont.UNBOUNDED) 0.9f else 1f
+        val textScale = if (uiStyle.font == AppFont.UNBOUNDED) 0.8f else 1f
         androidx.compose.runtime.CompositionLocalProvider(
             LocalUiStyle provides uiStyle,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(

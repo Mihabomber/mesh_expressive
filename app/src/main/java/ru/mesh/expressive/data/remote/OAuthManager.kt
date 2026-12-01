@@ -439,6 +439,11 @@ class OAuthManager(
                 uri.host == "oauth2redirect-region" ||
                 !region.usesMosRuOAuth
 
+            // Вход через mos.ru обязан вернуть тот же state, который мы отправляли
+            if (!isRegionalRedirect && (savedState.isNullOrBlank() || state.isNullOrBlank())) {
+                return@withContext Result.failure(IllegalStateException("В ответе нет параметра state (CSRF защита)"))
+            }
+
             if (isRegionalRedirect) {
                 val effectiveState = state ?: savedState ?: ""
                 val tokenUrl = Uri.parse("${region.apiSchoolUrl.trimEnd('/')}/v3/auth/token").buildUpon()

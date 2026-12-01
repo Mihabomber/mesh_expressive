@@ -66,6 +66,16 @@ fun Modifier.buttonSkin(shape: Shape, enabled: Boolean = true, filled: Boolean =
         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
         result = result.background(tint)
     }
+    if (filled && style.gradientEnabled && !style.liquidGlass) {
+        // Без стекла градиент выглядел плоско и грубо: добавляем мягкий верхний свет и тёмный низ
+        result = result.background(
+            Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.18f),
+                0.5f to Color.Transparent,
+                1.0f to Color.Black.copy(alpha = 0.10f)
+            )
+        )
+    }
     if (style.liquidGlass) {
         result = result
             .background(

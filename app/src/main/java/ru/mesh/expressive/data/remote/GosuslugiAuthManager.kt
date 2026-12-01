@@ -214,7 +214,12 @@ class GosuslugiAuthManager(
                 )
             }
 
-            val effectiveState = state ?: savedState ?: ""
+            if (savedState.isNullOrBlank() || state.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException("В ответе нет параметра state (CSRF защита)")
+                )
+            }
+            val effectiveState = state
             val codeVerifier = sessionManager.oauthCodeVerifier
                 ?: return@withContext Result.failure(IllegalStateException("Параметр code_verifier отсутствует в сессии"))
             val clientSecret = sessionManager.epguClientSecret

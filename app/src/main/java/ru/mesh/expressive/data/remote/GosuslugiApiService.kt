@@ -878,11 +878,16 @@ interface EsiaProfileApiService {
 }
 
 object GosuslugiApiClient {
+    /** Cookie текущей сессии. Общий для процесса, чтобы выход мог их сбросить. */
+    private val sessionCookies = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun clearCookies() = sessionCookies.clear()
+
     private const val BASE_URL = "https://www.gosuslugi.ru/"
     private const val USER_AGENT = "mp_gosuslugi_android_school/5.3.0.486"
 
     fun create(sessionManager: SessionManager): GosuslugiApiService {
-        val dynamicCookies = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val dynamicCookies = sessionCookies
         val okHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)

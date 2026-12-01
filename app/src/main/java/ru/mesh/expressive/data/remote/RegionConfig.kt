@@ -384,6 +384,8 @@ object RegionRegistry {
             "https://$trimmed"
         }
         val parsed = withScheme.toHttpUrlOrNull() ?: return null
+        // Токен нельзя отправлять по незащищённому соединению
+        if (parsed.scheme != "https") return null
         return "${parsed.scheme}://${parsed.host}"
     }
 

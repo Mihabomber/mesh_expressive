@@ -52,7 +52,7 @@ fun AttendanceScreen(viewModel: MeshMainViewModel) {
             AttendanceFilter.EXCUSED -> attendance.days.mapNotNull { day ->
                 val matching = day.missedLessons.filter { it.isExcused && !it.isPlanned }
                 when {
-                    matching.isNotEmpty() -> day.copy(missedLessons = matching)
+                    matching.isNotEmpty() -> day.copy(missedLessons = matching, isExcused = true)
                     day.hasIllness || day.isExcused -> day
                     else -> null
                 }

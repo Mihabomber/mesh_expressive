@@ -1098,7 +1098,10 @@ class MeshRepository(val sessionManager: SessionManager) {
     private val isFetchingRemote = java.util.concurrent.atomic.AtomicBoolean(false)
     private val pendingForceRefresh = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    private val logoutGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+
     suspend fun fetchRemoteData(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
+        val generation = logoutGeneration.get()
         if (!isFetchingRemote.compareAndSet(false, true)) {
             if (forceRefresh) {
                 pendingForceRefresh.set(true)
@@ -1112,6 +1115,11 @@ class MeshRepository(val sessionManager: SessionManager) {
             }
         } finally {
             isFetchingRemote.set(false)
+        }
+        // Пока шла загрузка, пользователь вышел: ответ не должен вернуть его данные
+        if (generation != logoutGeneration.get()) {
+            sessionManager.clearCache()
+            loadDemoData()
         }
     }
 
@@ -5864,6 +5872,8 @@ class MeshRepository(val sessionManager: SessionManager) {
     }
 
     fun logout() {
+        logoutGeneration.incrementAndGet()
+        ru.mesh.expressive.data.remote.GosuslugiApiClient.clearCookies()
         sessionManager.logout()
         _dnevnikRuError.value = null
         dnevnikRuSession = null

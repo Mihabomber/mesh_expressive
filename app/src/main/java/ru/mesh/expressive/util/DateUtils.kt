@@ -39,8 +39,15 @@ object DateUtils {
                 set(Calendar.MILLISECOND, 0)
             }
 
-            val diffMillis = todayCal.timeInMillis - targetCal.timeInMillis
-            val diffDays = TimeUnit.MILLISECONDS.toDays(diffMillis)
+            // Календарные дни, а не 24-часовые отрезки: иначе перевод часов сдвигает «вчера» на «сегодня»
+            val diffDays = java.time.temporal.ChronoUnit.DAYS.between(
+                java.time.LocalDate.of(
+                    targetCal.get(Calendar.YEAR), targetCal.get(Calendar.MONTH) + 1, targetCal.get(Calendar.DAY_OF_MONTH)
+                ),
+                java.time.LocalDate.of(
+                    todayCal.get(Calendar.YEAR), todayCal.get(Calendar.MONTH) + 1, todayCal.get(Calendar.DAY_OF_MONTH)
+                )
+            )
 
             val dayMonthFormat = SimpleDateFormat("d MMMM", Locale("ru"))
             val fullFormat = SimpleDateFormat("EEE, d MMMM yyyy", Locale("ru"))

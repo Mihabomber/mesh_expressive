@@ -73,11 +73,8 @@ private fun verifyDownloadedApkSignature(context: Context, apkFile: File): Boole
 
         val currentDigests = extractPackageSignatureDigests(currentInfo)
         val archiveDigests = extractPackageSignatureDigests(archiveInfo)
-        if (currentDigests.isEmpty() || archiveDigests.isEmpty()) {
-            true
-        } else {
-            archiveDigests.any { it in currentDigests }
-        }
+        // Подпись, которую не удалось прочитать, считается непройденной проверкой
+        currentDigests.isNotEmpty() && archiveDigests.any { it in currentDigests }
     } catch (_: Exception) {
         false
     }
