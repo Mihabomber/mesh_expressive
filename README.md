@@ -1,86 +1,68 @@
-# Дневник МЭШ Expressive
-
-Быстрый, приватный клиент Московской электронной школы в дизайн-системе Material Design 3 Expressive с нулевым количеством встроенных трекеров.
-
-[![Последний релиз](https://img.shields.io/github/v/release/ametistik1337/mesh_expressive?label=версия&color=2563EB)](https://github.com/ametistik1337/mesh_expressive/releases/latest)
-[![Платформа](https://img.shields.io/badge/Платформа-Android_8.0+-3DDC84.svg)](https://www.android.com/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF.svg)](https://kotlinlang.org/)
-[![Compose](https://img.shields.io/badge/Jetpack_Compose-Material3_Expressive-4285F4.svg)](https://developer.android.com/jetpack/compose)
-[![Трекеры](https://img.shields.io/badge/Трекеры-0-00C853.svg)](https://github.com/ametistik1337)
-[![semi vibecoded by gemini](https://img.shields.io/badge/semi--vibecoded-by_gemini-7B1FA2.svg)](https://github.com/ametistik1337)
-[![Лицензия](https://img.shields.io/badge/Лицензия-MIT-gray.svg)](LICENSE)
+<div align="center">
+  <img src="docs/app_icon.svg" width="96" alt="Иконка Дневник МЭШ Expressive" />
+  <h1>Дневник МЭШ Expressive</h1>
+  <p><strong>Школьные дела — собраны в одном удобном приложении.</strong></p>
+  <p>Оценки, расписание, домашние задания и сервисы для МЭШ, Дневник.ру и поддерживаемых региональных систем «Моя школа» — с выразительным интерфейсом Material 3.</p>
+  <p>
+    <a href="https://github.com/Mihabomber/mesh_expressive/releases/latest"><img src="https://img.shields.io/github/v/release/Mihabomber/mesh_expressive?label=последний%20релиз&color=7654D6" alt="Последний релиз" /></a>
+    <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84" alt="Android 8.0 и новее" />
+    <img src="https://img.shields.io/badge/Kotlin-1.9.23-7F52FF" alt="Kotlin 1.9.23" />
+    <img src="https://img.shields.io/badge/Material_3-Expressive-6750A4" alt="Material 3 Expressive" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/лицензия-MIT-59636E" alt="Лицензия MIT" /></a>
+  </p>
+</div>
 
 ---
+
+## Приложение изнутри
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="19%" alt="Главный экран" />
-  <img src="docs/screenshots/schedule.png" width="19%" alt="Расписание" />
-  <img src="docs/screenshots/homework.png" width="19%" alt="Домашние задания" />
-  <img src="docs/screenshots/marks.png" width="19%" alt="Оценки" />
-  <img src="docs/screenshots/services.png" width="19%" alt="Школьные сервисы" />
+  <img src="docs/screenshots/dashboard.png" width="29%" alt="Главный экран приложения" />
+  <img src="docs/screenshots/dock_v3.png" width="29%" alt="Расписание в приложении" />
+  <img src="docs/screenshots/dock_v3_clean.png" width="29%" alt="Домашние задания в приложении" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/marks.png" width="29%" alt="Экран оценок" />
+  <img src="docs/screenshots/services.png" width="29%" alt="Школьные сервисы" />
 </p>
 
----
+Скриншоты интерфейса приложения из [`docs/screenshots`](docs/screenshots/). На главном экране используются демонстрационные данные.
 
-## Функционал
+## Что умеет приложение
 
-### Оценки и аттестация
-- Честный расчет общего и средневзвешенного GPA без скрытых скруглений API.
-- Учет истекших точек в текущем среднем балле и в истории дат.
-- Отображение замененных точек со звездочкой `*` и история изменений оценки в шторке урока.
-- Динамический переключатель периодов (M3 Connected Buttons) с автоопределением активной четверти или семестра.
-- Корректное отображение четвертной аттестации (выставленные итоговые отметки относятся к завершенному периоду).
-- Поддержка нечисловых зачетов: «З» (Зачтено), «А» (Аттестован), «ОСВ» (Освобожден), «Н/А» (Не аттестован).
-- Калькулятор оценок: расчет количества пятерок для достижения целевого среднего балла.
+- **Оценки:** отметки по предметам и периодам, средний и средневзвешенный балл, история и калькулятор оценок.
+- **Расписание:** дни и уроки, домашняя работа, детали занятий и прикреплённые материалы.
+- **Домашние задания:** фильтры по сроку и статусу, материалы и задания ЦДЗ.
+- **Школьные сервисы:** посещаемость, питание, портфолио, одноклассники, рейтинги, подарки и другие разделы — доступность зависит от региона и учётной записи.
+- **Несколько систем:** поддержка МЭШ, Дневник.ру и выбранных региональных конфигураций «Моя школа».
+- **Оформление:** темы и настройки внешнего вида на базе Material 3 Expressive.
 
-### Расписание и уроки
-- Календарная сетка занятий с переключением дней недели через Connected Button Group.
-- Интерактивная шторка урока с темой, кабинетом, учителем, прикрепленными тестами и шкалой успеваемости класса.
-- Прикрепление фото работы к уроку прямо из шторки: выбор из галереи, съёмка с камеры или генерация реалистичного повреждённого JPEG-файла с EXIF-метаданными камеры.
-- Точные секунды выставления оценок и дедлайнов.
-- Автоматический расчет производственного календаря и шторка графика каникул.
+> Доступные функции зависят от региона, типа аккаунта и возможностей исходного сервиса. Это сторонний клиент, не официальный продукт МЭШ, Дневник.ру или «Моя школа».
 
-### Домашние задания
-- Компактный список заданий с центрированными фильтрами: «На завтра», «Все», «Невыполненные», «с ЦДЗ».
-- Встроенное решение тестов ЦДЗ прямо в приложении без перехода в браузер.
-- Загрузка решений (фото, документы) через официальный эндпоинт вложений с системным пикером файлов.
+## Приватность
 
-### Деанонимизация рейтинга класса
-- Раскрытие анонимизированных участников школьного рейтинга путем сопоставления personId, contingentGuid и связей параллели.
-- Просмотр рейтингов по отдельным школьным предметам.
-- Инспектор профилей с быстрым копированием идентификаторов.
+В проекте нет встроенных рекламных и аналитических SDK. Данные аккаунта и локальные настройки хранятся на устройстве; для секретов сессии используется Android EncryptedSharedPreferences.
 
-### Школьные сервисы
-- Баланс карты питания «Москвёнок», лимит трат и история операций в буфете.
-- Точное время прохода через турникеты и активные медицинские справки из системы ЕМИАС.
-- Портфолио: дипломы, грамоты и олимпиады по категориям и этапам (от школьного до заключительного).
-- Геймификация: витрина наград, сдача тестов за звезды и отправка подарков одноклассникам.
+## Технологии
 
-### Сеть, автономность и приватность
-- Авторизация и бесшовное обновление сессии через OAuth 2.0 PKCE (`OAuthManager`) и Chrome Custom Tabs.
-- Полнофункциональный офлайн-режим с локальным кэшированием всех ключевых данных в SessionManager.
-- Полное отсутствие рекламных и трекинговых SDK: вырезаны Yandex AppMetrica, Спутник МЭШ, VK MyTracker, OK Tracer, Sentry APM и Varioqub.
+- Kotlin, Android Jetpack Compose
+- Material 3 Expressive
+- MVVM, Coroutines и StateFlow
+- Retrofit, OkHttp и Gson
+- Gradle Kotlin DSL
 
----
+## Сборка
 
-## Архитектура и стек
-
-- Язык: Kotlin 2.0
-- UI: Jetpack Compose, Material Design 3 Expressive
-- Архитектура: MVVM, unidirectional data flow (UDF), Kotlin Coroutines & StateFlow
-- Сеть: Retrofit, OkHttp, GSON
-- Хранилище: Защищенный локальный кэш (EncryptedSharedPreferences / SessionManager)
-- Сборка: Gradle (Kotlin DSL)
-
----
-
-## Сборка и установка
+Требуется JDK 17 и Android SDK. Чтобы собрать APK:
 
 ```bash
-git clone https://github.com/ametistik1337/mesh_expressive.git
+git clone https://github.com/Mihabomber/mesh_expressive.git
 cd mesh_expressive
 ./gradlew assembleRelease
 ```
 
-Готовый APK находится по пути:
-`app/build/outputs/apk/release/app-release.apk`
+APK будет в `app/build/outputs/apk/release/`.
+
+## Лицензия
+
+Проект распространяется по лицензии [MIT](LICENSE).
