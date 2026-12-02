@@ -1232,9 +1232,23 @@ class MeshRepository(val sessionManager: SessionManager) {
             dnevnikRuServerAvatar = diary.profile.avatarUrl
             val profile = sessionManager.localAvatar(diary.profile.id)
                 ?.let { diary.profile.copy(avatarUrl = it) } ?: diary.profile
+            val previousSubjects = _subjectSummaries.value
             _studentProfile.value = profile
             _subjectSummaries.value = diary.subjects
             sessionManager.cachedProfile = profile
+            ru.mesh.expressive.MeshApplication.appContext?.let { ctx ->
+                // Уведомления об оценках для Дневник.ру включаются один раз; потом решает пользователь
+                if (!sessionManager.dnevnikRuNotifyInitialized) {
+                    sessionManager.dnevnikRuNotifyInitialized = true
+                    sessionManager.marksNotifyEnabled = true
+                    ru.mesh.expressive.util.MarksNotificationManager.ensureChannels(ctx)
+                    ru.mesh.expressive.util.MarksNotificationManager.schedulePeriodicSync(ctx, sessionManager)
+                } else {
+                    ru.mesh.expressive.util.MarksNotificationManager.processDiffAndNotify(
+                        ctx, sessionManager, previousSubjects, diary.subjects
+                    )
+                }
+            }
             sessionManager.cachedSubjectSummaries = diary.subjects
             dnevnikRuSession = diary.session
             // Если раздел не загрузился, оставляем то, что было сохранено раньше
@@ -1249,6 +1263,9 @@ class MeshRepository(val sessionManager: SessionManager) {
             diary.attendance?.let {
                 _attendance.value = it
                 sessionManager.cachedAttendance = it
+            }
+            ru.mesh.expressive.MeshApplication.appContext?.let {
+                ru.mesh.expressive.widget.ScheduleWidgetProvider.refresh(it)
             }
             _dnevnikRuError.value = diary.warnings.takeIf { it.isNotEmpty() }
                 ?.joinToString("\n", prefix = "Не всё загрузилось:\n")

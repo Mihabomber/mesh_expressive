@@ -575,6 +575,7 @@ fun SettingsScreen(
                     FontPicker(
                         style = uiStyle,
                         onSelect = { font -> viewModel.updateUiStyle { it.copy(font = font) } },
+                        onWeightShift = { shift -> viewModel.updateUiStyle { it.copy(weightShift = shift) } },
                         onFilePicked = { uri ->
                             viewModel.importFont(context, uri) { loaded ->
                                 if (!loaded) {

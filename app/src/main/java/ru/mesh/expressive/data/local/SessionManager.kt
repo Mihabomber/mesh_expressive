@@ -458,6 +458,7 @@ class SessionManager(context: Context) {
                 font = runCatching {
                     ru.mesh.expressive.ui.theme.AppFont.valueOf(prefs.getString("ui_font", null).orEmpty())
                 }.getOrDefault(default.font),
+                weightShift = prefs.getInt("ui_weight_shift", 0),
                 customFontPath = prefs.getString("ui_font_path", null).orEmpty(),
                 customFontName = prefs.getString("ui_font_name", null).orEmpty()
             )
@@ -467,6 +468,7 @@ class SessionManager(context: Context) {
             .putInt("ui_gradient_start", value.gradientStart)
             .putInt("ui_gradient_end", value.gradientEnd)
             .putBoolean("ui_liquid_glass", value.liquidGlass)
+            .putInt("ui_weight_shift", value.weightShift)
             .putString("ui_font", value.font.name)
             .putString("ui_font_path", value.customFontPath)
             .putString("ui_font_name", value.customFontName)
@@ -685,6 +687,11 @@ class SessionManager(context: Context) {
         set(value) = saveJson("cached_college_attestations", value)
 
     // --- Настройки уведомлений об оценках ---
+    /** Уведомления Дневник.ру включаются сами один раз, дальше выбор за пользователем. */
+    var dnevnikRuNotifyInitialized: Boolean
+        get() = prefs.getBoolean("dnevnik_ru_notify_initialized", false)
+        set(value) = prefs.edit().putBoolean("dnevnik_ru_notify_initialized", value).apply()
+
     var marksNotifyEnabled: Boolean
         get() = prefs.getBoolean("marks_notify_enabled", false)
         set(value) = prefs.edit().putBoolean("marks_notify_enabled", value).apply()

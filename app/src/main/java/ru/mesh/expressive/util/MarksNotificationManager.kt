@@ -108,6 +108,33 @@ object MarksNotificationManager {
         scheduler?.schedule(jobInfo)
     }
 
+    private fun pollDnevnikRu(context: Context, sessionManager: SessionManager) {
+        val token = sessionManager.dnevnikRuToken?.takeIf { it.isNotBlank() } ?: return
+        val client = ru.mesh.expressive.data.remote.DnevnikRuClient()
+        val diary = ru.mesh.expressive.data.remote.DnevnikRuApi.loadDiary(
+            today = java.time.LocalDate.now(),
+            pause = { Thread.sleep(150) },
+            light = true,
+            get = { client.get(it, token) }
+        )
+        val old = sessionManager.cachedSubjectSummaries.orEmpty()
+        val oldByName = old.associateBy { it.subject }
+        // Из быстрой проверки нет итоговых оценок и пропусков, их берём из прежнего сохранения
+        val merged = diary.subjects.map { fresh ->
+            val previous = oldByName[fresh.subject] ?: return@map fresh
+            fresh.copy(
+                finalMark = previous.finalMark,
+                periods = previous.periods,
+                marks = fresh.marks + previous.marks.filter {
+                    it.id.startsWith(ru.mesh.expressive.data.remote.DnevnikRuApi.ATTENDANCE_ID_PREFIX)
+                }
+            )
+        }
+        processDiffAndNotify(context, sessionManager, old, merged)
+        sessionManager.cachedSubjectSummaries = merged
+        ru.mesh.expressive.widget.ScheduleWidgetProvider.refresh(context)
+    }
+
     fun cancelPeriodicSync(context: Context) {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
         scheduler?.cancel(JOB_ID)
@@ -128,8 +155,11 @@ object MarksNotificationManager {
      */
     fun pollNotificationsSearch(context: Context, sessionManager: SessionManager) {
         if (!sessionManager.marksNotifyEnabled) return
-        // Эта лента есть только в API МЭШ
-        if (sessionManager.getActiveRegion().isDnevnikRu) return
+        // Эта лента есть только в API МЭШ; для Дневник.ру сверяем оценки напрямую
+        if (sessionManager.getActiveRegion().isDnevnikRu) {
+            pollDnevnikRu(context, sessionManager)
+            return
+        }
         val token = sessionManager.authToken?.takeIf { it.isNotBlank() } ?: return
         val studentId = sessionManager.studentId.takeIf { it > 0L } ?: return
         val profileId = sessionManager.profileId

@@ -186,7 +186,9 @@ fun MeshExpressiveTheme(
         ) {
             MaterialTheme(
                 colorScheme = colorScheme,
-                typography = androidx.compose.runtime.remember(fontFamily) { typographyFor(fontFamily) },
+                typography = androidx.compose.runtime.remember(fontFamily, uiStyle.weightShift) {
+                    typographyFor(fontFamily, uiStyle.weightShift)
+                },
                 content = content
             )
         }

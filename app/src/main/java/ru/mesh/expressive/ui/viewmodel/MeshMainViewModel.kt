@@ -703,6 +703,12 @@ class MeshMainViewModel(
         if (sessionManager.isLoggedIn) {
             refreshData()
         }
+        if (sessionManager.marksNotifyEnabled) {
+            // Фоновая проверка оценок живёт только пока запланирована: обновляем при каждом старте
+            ru.mesh.expressive.MeshApplication.appContext?.let {
+                ru.mesh.expressive.util.MarksNotificationManager.schedulePeriodicSync(it, sessionManager)
+            }
+        }
         if (sessionManager.isAutoUpdatesAndCounterEnabled) {
             triggerBackgroundUpdateAndCounterCheck()
         }

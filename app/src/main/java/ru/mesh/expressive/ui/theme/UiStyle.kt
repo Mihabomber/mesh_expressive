@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -21,6 +22,8 @@ data class UiStyle(
     val gradientEnd: Int = 0xFF00B8D4.toInt(),
     val liquidGlass: Boolean = false,
     val font: AppFont = AppFont.STANDARD,
+    /** Сдвиг толщины всех надписей: от -300 до +300 с шагом 100. */
+    val weightShift: Int = 0,
     val customFontPath: String = "",
     val customFontName: String = ""
 ) {
@@ -59,24 +62,29 @@ fun fontFamilyFor(style: UiStyle): FontFamily? = when (style.font) {
     AppFont.CUSTOM -> loadTypeface(File(style.customFontPath))?.let { FontFamily(it) }
 }
 
-fun typographyFor(family: FontFamily?): Typography {
+fun typographyFor(family: FontFamily?, weightShift: Int = 0): Typography {
     val base = Typography()
-    if (family == null) return base
+    if (family == null && weightShift == 0) return base
+    val usedFamily = family ?: FontFamily.Default
+    fun TextStyle.styled() = copy(
+        fontFamily = usedFamily,
+        fontWeight = FontWeight(((fontWeight?.weight ?: 400) + weightShift).coerceIn(100, 900))
+    )
     return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = family),
-        displayMedium = base.displayMedium.copy(fontFamily = family),
-        displaySmall = base.displaySmall.copy(fontFamily = family),
-        headlineLarge = base.headlineLarge.copy(fontFamily = family),
-        headlineMedium = base.headlineMedium.copy(fontFamily = family),
-        headlineSmall = base.headlineSmall.copy(fontFamily = family),
-        titleLarge = base.titleLarge.copy(fontFamily = family),
-        titleMedium = base.titleMedium.copy(fontFamily = family),
-        titleSmall = base.titleSmall.copy(fontFamily = family),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family),
-        bodySmall = base.bodySmall.copy(fontFamily = family),
-        labelLarge = base.labelLarge.copy(fontFamily = family),
-        labelMedium = base.labelMedium.copy(fontFamily = family),
-        labelSmall = base.labelSmall.copy(fontFamily = family)
+        displayLarge = base.displayLarge.styled(),
+        displayMedium = base.displayMedium.styled(),
+        displaySmall = base.displaySmall.styled(),
+        headlineLarge = base.headlineLarge.styled(),
+        headlineMedium = base.headlineMedium.styled(),
+        headlineSmall = base.headlineSmall.styled(),
+        titleLarge = base.titleLarge.styled(),
+        titleMedium = base.titleMedium.styled(),
+        titleSmall = base.titleSmall.styled(),
+        bodyLarge = base.bodyLarge.styled(),
+        bodyMedium = base.bodyMedium.styled(),
+        bodySmall = base.bodySmall.styled(),
+        labelLarge = base.labelLarge.styled(),
+        labelMedium = base.labelMedium.styled(),
+        labelSmall = base.labelSmall.styled()
     )
 }

@@ -109,6 +109,8 @@ object DnevnikRuApi {
         today: LocalDate,
         pause: () -> Unit = {},
         lessonCache: MutableMap<String, String> = mutableMapOf(),
+        /** Только оценки: для фоновой проверки новых оценок, без расписания, ДЗ и пропусков. */
+        light: Boolean = false,
         get: (String) -> String
     ): DnevnikRuDiary {
         val rawGet = get
@@ -182,9 +184,9 @@ object DnevnikRuApi {
             warnings += "Имя ученика: сервер его не прислал (поля ответа: ${fieldNames(context)})"
         }
 
-        val finals = optional("Итоговые оценки") { loadFinalGrades(session, from, get) }
+        val finals = if (light) null else optional("Итоговые оценки") { loadFinalGrades(session, from, get) }
 
-        val week = optional("Расписание") {
+        val week = if (light) null else optional("Расписание") {
             loadSchedule(
                 session, today.minusDays(SCHEDULE_DAYS_AROUND), today.plusDays(SCHEDULE_DAYS_AROUND),
                 today, pause, get
@@ -192,7 +194,7 @@ object DnevnikRuApi {
         }
 
         val schoolId = school?.id().orEmpty()
-        val direct = optional("Домашние задания") {
+        val direct = if (light) null else optional("Домашние задания") {
             check(schoolId.isNotEmpty()) { "в аккаунте не указана школа" }
             loadHomework(
                 session, schoolId, today.minusDays(SCHEDULE_DAYS_AROUND),
@@ -204,10 +206,10 @@ object DnevnikRuApi {
             sortHomework(merged, today)
         }
 
-        var attendanceMarks = optional("Пропуски") {
+        var attendanceMarks = if (light) null else optional("Пропуски") {
             loadAttendance(session, from, today, week?.lessons.orEmpty(), lessonCache, pause, get)
         }
-        if (attendanceMarks == null) {
+        if (!light && attendanceMarks == null) {
             // Журнал за год недоступен: берём то, что пришло вместе с расписанием
             val recent = attendanceFromSchedule(week?.lessons.orEmpty().values, today)
             if (recent.isNotEmpty()) {

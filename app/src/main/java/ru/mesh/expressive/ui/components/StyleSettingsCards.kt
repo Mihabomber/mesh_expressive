@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import ru.mesh.expressive.ui.theme.AppFont
 import ru.mesh.expressive.ui.theme.PillShape
 import ru.mesh.expressive.ui.theme.UiStyle
@@ -167,7 +168,8 @@ fun GradientEditor(style: UiStyle, onChange: ((UiStyle) -> UiStyle) -> Unit) {
 fun FontPicker(
     style: UiStyle,
     onSelect: (AppFont) -> Unit,
-    onFilePicked: (android.net.Uri) -> Unit
+    onFilePicked: (android.net.Uri) -> Unit,
+    onWeightShift: (Int) -> Unit = {}
 ) {
     // У файлов шрифтов в разных телефонах разные MIME-типы, поэтому тип не ограничиваем
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -201,6 +203,22 @@ fun FontPicker(
             Spacer(modifier = Modifier.width(8.dp))
             Text("Загрузить шрифт (.ttf, .otf)", maxLines = 1)
         }
+        val weightLabel = when {
+            style.weightShift == 0 -> "обычная"
+            style.weightShift > 0 -> "тоньше → жирнее: +${style.weightShift}"
+            else -> "тоньше: ${style.weightShift}"
+        }
+        Text(
+            "Толщина шрифта: $weightLabel",
+            style = MaterialTheme.typography.labelMedium
+        )
+        Slider(
+            value = style.weightShift / 100f,
+            onValueChange = { onWeightShift((it.roundToInt()) * 100) },
+            valueRange = -3f..3f,
+            steps = 5,
+            modifier = Modifier.fillMaxWidth()
+        )
         if (style.customFontName.isNotBlank()) {
             Text(
                 "Загружен: ${style.customFontName}",
