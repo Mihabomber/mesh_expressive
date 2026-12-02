@@ -1,6 +1,8 @@
 package ru.mesh.expressive.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,6 +35,8 @@ fun AchievementsSection(
     summaryText: String = "",
     onShareSchedule: () -> Unit
 ) {
+    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Achievement?>(null) }
+    selected?.let { a -> AchievementDialog(a) { selected = null } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Серии и достижения",
@@ -56,10 +60,10 @@ fun AchievementsSection(
                     )
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(achievements, key = { it.id }) { BadgeItem(it) }
+                    items(achievements, key = { it.id }) { BadgeItem(it) { selected = it } }
                 }
                 AppFilledTonalButton(onClick = onShareSchedule, modifier = Modifier.fillMaxWidth()) {
-                    Text("🖼️  Поделиться расписанием картинкой")
+                    Text("🖼️  Расписание на завтра картинкой")
                 }
             }
         }
@@ -79,10 +83,14 @@ private fun SeriesTile(emoji: String, value: String, label: String, modifier: Mo
 }
 
 @Composable
-private fun BadgeItem(a: Achievement) {
+private fun BadgeItem(a: Achievement, onClick: () -> Unit) {
     val gold = Color(0xFFFFC107)
     Column(
-        modifier = Modifier.width(92.dp),
+        modifier = Modifier
+            .width(92.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -99,7 +107,7 @@ private fun BadgeItem(a: Achievement) {
             androidx.compose.foundation.Canvas(Modifier.size(36.dp)) {
                 drawIntoCanvas { cv ->
                     ru.mesh.expressive.share.AchievementIcons.draw(
-                        cv.nativeCanvas, a.icon, size.width / 2, size.height / 2, size.width / 2 * 0.92f,
+                        cv.nativeCanvas, a.icon, size.width / 2, size.height / 2, size.width / 2 * 0.8f,
                         if (a.unlocked) ru.mesh.expressive.share.AchievementIcons.tint(a.icon)
                         else android.graphics.Color.argb(90, 150, 150, 150)
                     )
@@ -120,4 +128,44 @@ private fun BadgeItem(a: Achievement) {
             Text(a.progress, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
+}
+
+/** Окно с пояснением: что это за достижение и как его получить. */
+@Composable
+private fun AchievementDialog(a: Achievement, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            androidx.compose.foundation.Canvas(Modifier.size(88.dp)) {
+                drawIntoCanvas { cv ->
+                    ru.mesh.expressive.share.AchievementIcons.draw(
+                        cv.nativeCanvas, a.icon, size.width / 2, size.height / 2, size.width / 2 * 0.8f,
+                        if (a.unlocked) ru.mesh.expressive.share.AchievementIcons.tint(a.icon)
+                        else android.graphics.Color.argb(90, 150, 150, 150)
+                    )
+                }
+            }
+        },
+        title = { Text(a.title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (a.unlocked) "✅ Получено!" else "🔒 Пока не получено",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Как получить", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(a.description, style = MaterialTheme.typography.bodyMedium)
+                if (!a.unlocked && a.progress.isNotBlank()) {
+                    Text("Сейчас: ${a.progress}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                }
+                Text(
+                    "Считается автоматически по оценкам в дневнике.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = { AppTextButton(onClick = onDismiss) { Text("Понятно") } }
+    )
 }

@@ -2,7 +2,9 @@ package ru.mesh.expressive.share
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Path
 import android.graphics.RectF
 import kotlin.math.PI
@@ -39,18 +41,48 @@ object AchievementIcons {
         close()
     }
 
-    /** Рисует значок с центром (cx, cy) и «радиусом» r. */
+    private fun shade(color: Int, f: Float): Int {
+        val r = (Color.red(color) * f).toInt().coerceIn(0, 255)
+        val g = (Color.green(color) * f).toInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * f).toInt().coerceIn(0, 255)
+        return Color.argb(Color.alpha(color), r, g, b)
+    }
+
+    /** Рисует значок с тенью, тёмным контуром и объёмной заливкой. */
     fun draw(c: Canvas, kind: String, cx: Float, cy: Float, r: Float, color: Int, accent: Int = Color.argb(200, 255, 255, 255)) {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+        val flat = Color.alpha(color) < 200 // «закрытые» значки рисуем плоскими и без тени
+        if (!flat) shape(c, kind, cx + r * 0.05f, cy + r * 0.09f, r, 0, color, accent)
+        if (!flat) shape(c, kind, cx, cy, r, 1, color, accent)
+        shape(c, kind, cx, cy, r, 2, color, accent)
+    }
+
+    /** mode: 0 — тень, 1 — контур, 2 — основная заливка. */
+    private fun shape(c: Canvas, kind: String, cx: Float, cy: Float, r: Float, mode: Int, color: Int, accent0: Int) {
+        val accent = if (mode == 2) accent0 else Color.TRANSPARENT
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (mode) {
+            0 -> { fill.color = Color.argb(70, 0, 0, 0); fill.style = Paint.Style.FILL }
+            1 -> {
+                fill.color = shade(color, 0.55f); fill.style = Paint.Style.STROKE
+                fill.strokeWidth = 0.17f; fill.strokeJoin = Paint.Join.ROUND
+            }
+            else -> {
+                fill.style = Paint.Style.FILL
+                fill.shader = LinearGradient(
+                    0f, -1f, 0.35f, 1f,
+                    intArrayOf(shade(color, 1.25f), color, shade(color, 0.78f)),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+        }
         val acc = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = accent; style = Paint.Style.FILL }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = accent; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND; strokeWidth = r * 0.14f
+            strokeJoin = Paint.Join.ROUND; strokeWidth = 0.14f
         }
         c.save()
         c.translate(cx, cy)
         c.scale(r, r)
-        line.strokeWidth = 0.14f
         when (kind) {
             "flame" -> {
                 c.drawPath(Path().apply {
@@ -113,7 +145,7 @@ object AchievementIcons {
                 }, fill)
                 c.drawRect(RectF(-0.1f, 0.3f, 0.1f, 0.65f), fill)
                 c.drawRoundRect(RectF(-0.5f, 0.65f, 0.5f, 0.9f), 0.1f, 0.1f, fill)
-                val handle = Paint(fill).apply { style = Paint.Style.STROKE; strokeWidth = 0.14f }
+                val handle = Paint(fill).apply { style = Paint.Style.STROKE; strokeWidth = if (mode == 1) 0.3f else 0.14f }
                 c.drawArc(RectF(-0.95f, -0.75f, -0.4f, -0.1f), 90f, 180f, false, handle)
                 c.drawArc(RectF(0.4f, -0.75f, 0.95f, -0.1f), -90f, 180f, false, handle)
                 c.drawPath(poly(-0.25f, -0.6f, -0.1f, -0.6f, -0.1f, -0.1f, -0.25f, -0.3f), acc)
@@ -148,7 +180,7 @@ object AchievementIcons {
             "calendar" -> {
                 c.drawRoundRect(RectF(-0.9f, -0.7f, 0.9f, 0.95f), 0.18f, 0.18f, fill)
                 c.drawRect(RectF(-0.9f, -0.7f, 0.9f, -0.25f), acc)
-                line.color = color
+                line.color = if (mode == 2) color else Color.TRANSPARENT
                 c.drawLine(-0.4f, -0.95f, -0.4f, -0.5f, line)
                 c.drawLine(0.4f, -0.95f, 0.4f, -0.5f, line)
                 line.color = accent
@@ -162,7 +194,7 @@ object AchievementIcons {
             }
             "sun" -> {
                 c.drawCircle(0f, 0f, 0.5f, fill)
-                val ray = Paint(fill).apply { style = Paint.Style.STROKE; strokeWidth = 0.16f; strokeCap = Paint.Cap.ROUND }
+                val ray = Paint(fill).apply { style = Paint.Style.STROKE; strokeWidth = if (mode == 1) 0.34f else 0.16f; strokeCap = Paint.Cap.ROUND }
                 for (i in 0 until 8) {
                     val a = i * PI / 4
                     c.drawLine((cos(a) * 0.72f).toFloat(), (sin(a) * 0.72f).toFloat(), (cos(a) * 1f).toFloat(), (sin(a) * 1f).toFloat(), ray)

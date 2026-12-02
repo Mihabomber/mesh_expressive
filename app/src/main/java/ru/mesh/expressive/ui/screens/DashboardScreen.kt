@@ -110,7 +110,7 @@ fun DashboardScreen(
             scope.launch {
                 val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     ru.mesh.expressive.share.ScheduleImage.render(
-                        context, week, style, achievements?.first, achievements?.second.orEmpty(), weekSummaryText
+                        context, week, style, achievements?.first, achievements?.second.orEmpty(), weekSummaryText, viewModel.sessionManager.cachedHomeworkList.orEmpty()
                     )
                 }
                 ru.mesh.expressive.share.ScheduleImage.share(context, bmp)

@@ -17,7 +17,7 @@ object BellSchedule {
     }
 
     fun parseStart(text: String): LocalTime =
-        runCatching { LocalTime.parse(text.trim().padStart(5, '0').take(5)) }.getOrDefault(LocalTime.of(8, 30))
+        runCatching { LocalTime.parse(text.trim().padStart(5, '0').take(5)) }.getOrDefault(LocalTime.of(8, 0))
 
     fun apply(week: Map<String, List<LessonScheduleItem>>, firstStart: LocalTime): Map<String, List<LessonScheduleItem>> =
         week.mapValues { (_, lessons) ->

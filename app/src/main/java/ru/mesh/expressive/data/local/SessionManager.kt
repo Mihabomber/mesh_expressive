@@ -714,7 +714,7 @@ class SessionManager(context: Context) {
         set(value) = prefs.edit().putBoolean("bell_enabled", value).apply()
 
     var bellStart: String
-        get() = prefs.getString("bell_start", "08:30") ?: "08:30"
+        get() = prefs.getString("bell_start", "08:00") ?: "08:00"
         set(value) = prefs.edit().putString("bell_start", value).apply()
 
     var marksNotifyEnabled: Boolean
