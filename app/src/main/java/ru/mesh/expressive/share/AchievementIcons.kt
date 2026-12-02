@@ -148,8 +148,10 @@ object AchievementIcons {
             "calendar" -> {
                 c.drawRoundRect(RectF(-0.9f, -0.7f, 0.9f, 0.95f), 0.18f, 0.18f, fill)
                 c.drawRect(RectF(-0.9f, -0.7f, 0.9f, -0.25f), acc)
-                c.drawLine(-0.4f, -0.95f, -0.4f, -0.5f, line.apply { color = fill.color }); line.color = accent
-                c.drawLine(0.4f, -0.95f, 0.4f, -0.5f, line.apply { color = fill.color }); line.color = accent
+                line.color = color
+                c.drawLine(-0.4f, -0.95f, -0.4f, -0.5f, line)
+                c.drawLine(0.4f, -0.95f, 0.4f, -0.5f, line)
+                line.color = accent
                 for (row in 0..1) for (col in 0..2) c.drawCircle(-0.45f + col * 0.45f, 0.1f + row * 0.4f, 0.11f, acc)
             }
             "bolt" -> c.drawPath(poly(0.2f, -1f, -0.6f, 0.15f, -0.05f, 0.15f, -0.25f, 1f, 0.6f, -0.2f, 0.05f, -0.2f), fill)
