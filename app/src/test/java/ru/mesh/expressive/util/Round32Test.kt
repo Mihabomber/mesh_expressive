@@ -70,4 +70,12 @@ class Round32Test {
         assertNotNull(Seasons.current(LocalDate.parse("2026-12-25")))
         assertNull(Seasons.current(LocalDate.parse("2026-10-15")))
     }
+
+    @Test fun achievementIdsUniqueAndLeveled() {
+        val (_, list) = Achievements.compute(emptyList(), LocalDate.parse("2026-12-02"))
+        assertTrue(list.size >= 35)
+        assertEquals(list.size, list.map { it.id }.distinct().size.let { it })
+        assertEquals(setOf(1, 2, 3, 4), list.map { it.level }.toSet())
+        assertTrue(list.none { it.unlocked })
+    }
 }

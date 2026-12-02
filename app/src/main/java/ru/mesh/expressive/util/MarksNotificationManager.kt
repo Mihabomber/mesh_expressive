@@ -87,7 +87,8 @@ object MarksNotificationManager {
             return
         }
 
-        val intervalMin = sessionManager.marksNotifyIntervalMin.coerceAtLeast(1)
+        val minAllowed = if (ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isDnevnikRu) 15 else 1
+        val intervalMin = sessionManager.marksNotifyIntervalMin.coerceAtLeast(minAllowed)
         val intervalMs = intervalMin * 60_000L
 
         // Точный быстрый триггер через AlarmManager (работает и для 1-5 минут)

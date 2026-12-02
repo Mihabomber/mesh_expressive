@@ -74,9 +74,6 @@ object ScheduleImage {
         context: Context,
         week: Map<String, List<LessonScheduleItem>>,
         style: UiStyle,
-        series: MarkSeries?,
-        achievements: List<Achievement>,
-        summary: String = "",
         homework: List<HomeworkItem> = emptyList(),
         today: LocalDate = LocalDate.now()
     ): Bitmap {
@@ -99,18 +96,12 @@ object ScheduleImage {
         val rowH = 68f
         val dayHead = 78f
         val gap = 26f
-        val badgeCols = 4
-        val badgeRows = if (achievements.isEmpty()) 0 else (achievements.size + badgeCols - 1) / badgeCols
         var h = 230f
-        val extra = if (summary.isNotBlank()) 90f else 0f
-        h += extra
         if (days.isEmpty()) h += 160f
         days.forEach { (_, ls) ->
             h += dayHead + rowH * ls.size + 24f + gap
             ls.forEach { h += (hwLines[it.id]?.size ?: 0) * 34f + if (hwLines[it.id].isNullOrEmpty()) 0f else 10f }
         }
-        if (series != null) h += 150f + gap
-        h += if (badgeRows > 0) 90f + badgeRows * 230f else 0f
         h += 110f
 
         val bmp = Bitmap.createBitmap(W, h.toInt(), Bitmap.Config.ARGB_8888)
@@ -176,12 +167,6 @@ object ScheduleImage {
         } ?: "Ближайших уроков нет"
         c.drawText(range, pad, 176f, text(36f, alpha = 210))
         y = 230f
-        if (summary.isNotBlank()) {
-            val sp = text(28f, alpha = 230)
-            wrap(summary, sp, W - pad * 2).take(2).forEachIndexed { i, line -> c.drawText(line, pad, y + 16f + i * 36f, sp) }
-            y += extra
-        }
-
         if (days.isEmpty()) {
             card(pad, y, W - pad, y + 130f)
             c.drawText("Ближайших уроков нет", pad + 40f, y + 80f, text(40f))
@@ -216,50 +201,6 @@ object ScheduleImage {
                 }
             }
             y += ch + gap
-        }
-
-        if (series != null) {
-            card(pad, y, W - pad, y + 150f)
-            val half = (W - pad * 2) / 2
-            c.drawText("🔥 ${series.currentFives}", pad + 40f, y + 88f, text(58f, true))
-            c.drawText("пятёрок подряд (рекорд ${series.bestFives})", pad + 40f, y + 128f, text(26f, alpha = 210))
-            c.drawText("🛡️ ${series.daysWithoutLow}", pad + half + 20f, y + 88f, text(58f, true))
-            c.drawText("дней без троек подряд", pad + half + 20f, y + 128f, text(26f, alpha = 210))
-            y += 150f + gap
-        }
-
-        if (badgeRows > 0) {
-            c.drawText("Достижения", pad, y + 56f, text(46f, true))
-            y += 90f
-            val cell = (W - pad * 2) / badgeCols
-            achievements.forEachIndexed { i, a ->
-                val col = i % badgeCols
-                val row = i / badgeCols
-                val cx = pad + cell * col + cell / 2
-                val top = y + row * 230f
-                val r = 66f
-                val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    if (a.unlocked) shader = android.graphics.RadialGradient(cx, top + 60f, r * 1.4f,
-                        Color.rgb(58, 67, 102), Color.rgb(21, 26, 46), Shader.TileMode.CLAMP)
-                    else color = Color.argb(60, 255, 255, 255)
-                }
-                c.drawCircle(cx, top + 80f, r, circle)
-                val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    this.style = Paint.Style.STROKE; strokeWidth = 6f
-                    color = if (a.unlocked) AchievementIcons.tint(a.icon) else Color.argb(90, 255, 255, 255)
-                }
-                c.drawCircle(cx, top + 80f, r, ring)
-                AchievementIcons.draw(
-                    c, a.icon, cx, top + 80f, r * 0.74f,
-                    if (a.unlocked) AchievementIcons.tint(a.icon) else Color.argb(90, 255, 255, 255),
-                    if (a.unlocked) Color.argb(220, 255, 255, 255) else Color.argb(70, 255, 255, 255)
-                )
-                val t = text(24f, a.unlocked, if (a.unlocked) 255 else 150).apply { textAlign = Paint.Align.CENTER }
-                wrap(a.title, t, cell - 12f).take(2).forEachIndexed { li, line ->
-                    c.drawText(line, cx, top + 190f + li * 28f, t)
-                }
-            }
-            y += badgeRows * 230f
         }
 
         val foot = text(26f, alpha = 170).apply { textAlign = Paint.Align.CENTER }

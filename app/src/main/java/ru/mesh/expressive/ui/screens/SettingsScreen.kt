@@ -869,17 +869,7 @@ fun SettingsScreen(
 
         } // end STUDY
 
-        if (selectedSettingsTab.first == "NOTIFICATIONS" && isDnevnikRu) {
-            item {
-                Text(
-                    text = "Уведомления об оценках пока не работают с Дневник.ру",
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (selectedSettingsTab.first == "NOTIFICATIONS" && !isDnevnikRu) {
+        if (selectedSettingsTab.first == "NOTIFICATIONS") {
         // 5.5. Section: Уведомления об оценках
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -909,7 +899,7 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSectionHeader("События")
-                    ExpressiveSegmentedCard(index = 0, count = 6) {
+                    ExpressiveSegmentedCard(index = 0, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.AddTask,
                             title = "Новые оценки",
@@ -918,7 +908,7 @@ fun SettingsScreen(
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyNew = v) } }
                         )
                     }
-                    ExpressiveSegmentedCard(index = 1, count = 6) {
+                    ExpressiveSegmentedCard(index = 1, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.EditNote,
                             title = "Исправления и изменения",
@@ -927,7 +917,8 @@ fun SettingsScreen(
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyChanged = v) } }
                         )
                     }
-                    ExpressiveSegmentedCard(index = 2, count = 6) {
+                    if (!isDnevnikRu) {
+                    ExpressiveSegmentedCard(index = 2, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.FiberManualRecord,
                             title = "Выставление точки",
@@ -936,7 +927,9 @@ fun SettingsScreen(
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyPoint = v) } }
                         )
                     }
-                    ExpressiveSegmentedCard(index = 3, count = 6) {
+                    }
+                    if (!isDnevnikRu) {
+                    ExpressiveSegmentedCard(index = 3, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.Alarm,
                             title = "Истекающие точки",
@@ -945,7 +938,8 @@ fun SettingsScreen(
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyPointExpiring = v) } }
                         )
                     }
-                    ExpressiveSegmentedCard(index = 4, count = 6) {
+                    }
+                    ExpressiveSegmentedCard(index = if (isDnevnikRu) 2 else 4, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.Verified,
                             title = "Итоговые оценки",
@@ -954,7 +948,8 @@ fun SettingsScreen(
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyFinal = v) } }
                         )
                     }
-                    ExpressiveSegmentedCard(index = 5, count = 6) {
+                    if (!isDnevnikRu) {
+                    ExpressiveSegmentedCard(index = 5, count = if (isDnevnikRu) 3 else 6) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.Cake,
                             title = "Дни рождения одноклассников",
@@ -962,6 +957,7 @@ fun SettingsScreen(
                             isChecked = notifyConfig.notifyBirthdays,
                             onCheckedChange = { v -> viewModel.updateMarksNotifyConfig(context) { it.copy(notifyBirthdays = v) } }
                         )
+                    }
                     }
                 }
             }
@@ -1032,14 +1028,14 @@ fun SettingsScreen(
                     }
                     ExpressiveSegmentedCard(index = 3, count = 5) {
                         Text(
-                            text = "Частота проверки ленты событий МЭШ",
+                            text = if (isDnevnikRu) "Как часто проверять новые оценки" else "Частота проверки ленты событий МЭШ",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         val intervals = remember {
-                            listOf(1 to "1 м", 5 to "5 м", 15 to "15 м", 30 to "30 м")
+                            if (isDnevnikRu) listOf(15 to "15 м", 30 to "30 м", 60 to "1 ч", 120 to "2 ч") else listOf(1 to "1 м", 5 to "5 м", 15 to "15 м", 30 to "30 м")
                         }
-                        val selectedInterval = intervals.find { it.first == notifyConfig.intervalMin } ?: intervals[1]
+                        val selectedInterval = intervals.find { it.first == notifyConfig.intervalMin } ?: intervals.first()
                         ru.mesh.expressive.ui.components.M3ConnectedButtonGroup(
                             items = intervals,
                             selectedItem = selectedInterval,
