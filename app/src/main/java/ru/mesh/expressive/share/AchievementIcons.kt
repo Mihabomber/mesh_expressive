@@ -185,7 +185,7 @@ object AchievementIcons {
                 p.gloss(-0.22f, -0.1f, 0.06f, 0.28f)
             }
             "trophy" -> {
-                val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.pal(0xFFE59E00.toInt()); style = Paint.Style.STROKE; strokeWidth = 0.14f }
+                val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = p.pal(0xFFE59E00.toInt()); style = Paint.Style.STROKE; strokeWidth = 0.14f }
                 c.drawArc(RectF(-1f, -0.78f, -0.38f, -0.08f), 90f, 180f, false, handle)
                 c.drawArc(RectF(0.38f, -0.78f, 1f, -0.08f), -90f, 180f, false, handle)
                 p.solid(Path().apply {
