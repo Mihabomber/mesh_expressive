@@ -709,7 +709,6 @@ class MeshMainViewModel(
     }
 
     fun triggerBackgroundUpdateAndCounterCheck() {
-        if (RegionRegistry.currentRegion.isDnevnikRu) return
         viewModelScope.launch {
             try {
                 val release = gitHubUpdateManager.checkForUpdates()

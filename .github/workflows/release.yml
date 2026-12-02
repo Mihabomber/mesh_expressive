@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${GITHUB_REF_NAME}"; [ "${GITHUB_REF_TYPE}" = tag ] || TAG="v1.0.0"
+          TAG="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
           cp app/build/outputs/apk/debug/app-debug.apk "MeshExpressive-${TAG}.apk"
           gh release create "$TAG" "MeshExpressive-${TAG}.apk" --title "$TAG" --notes-file RELEASE_NOTES.md || \
             gh release upload "$TAG" "MeshExpressive-${TAG}.apk" --clobber

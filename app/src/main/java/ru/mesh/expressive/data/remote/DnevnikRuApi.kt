@@ -55,7 +55,7 @@ object DnevnikRuApi {
 
     const val ATTENDANCE_ID_PREFIX = "att_"
     private const val SCHEDULE_DAYS_AROUND = 14L
-    private const val MAX_LESSON_LOOKUPS = 150
+    private const val MAX_LESSON_LOOKUPS = 40
     private val readableDate = DateTimeFormatter.ofPattern("d MMMM", Locale("ru"))
     private val weekDay = DateTimeFormatter.ofPattern("EEEE", Locale("ru"))
     private val timeRegex = Regex("""\d{1,2}:\d{2}""")
@@ -663,7 +663,7 @@ object DnevnikRuApi {
         pause: () -> Unit,
         get: (String) -> String
     ): List<AttendanceMark> {
-        val entries = loadLessonLog(session, from, today, pause, get)
+        val entries = loadLessonLog(session, from, today, pause, lessonCache, get)
         var lookups = 0
         return entries.mapNotNull { entry ->
             val status = entry.string("status")
@@ -732,6 +732,7 @@ object DnevnikRuApi {
         from: LocalDate,
         today: LocalDate,
         pause: () -> Unit,
+        lessonCache: MutableMap<String, String>,
         get: (String) -> String
     ): List<JsonObject> {
         val base = "persons/${session.personId}/lesson-log-entries"
@@ -751,7 +752,7 @@ object DnevnikRuApi {
             try {
                 return attempt().flatMap { path ->
                     pause()
-                    parseLogEntries(get(path))
+                    parseLogEntries(get(path), lessonCache)
                 }.distinctBy { it.ref("lesson", "lessonId") }
             } catch (e: DnevnikRuHttpException) {
                 if (e.needsLogin || (e.code != 400 && e.code != 404)) throw e
@@ -762,8 +763,13 @@ object DnevnikRuApi {
     }
 
     /** Журнал приходит либо списком, либо объектом {logEntries, lessons}. */
-    private fun parseLogEntries(body: String): List<JsonObject> {
+    private fun parseLogEntries(body: String, lessonCache: MutableMap<String, String>): List<JsonObject> {
         val root = JsonParser.parseString(body)
+        // Уроки приходят вместе с журналом: отдельные запросы lessons/{id} не нужны
+        root.obj()?.objects("lessons")?.forEach { lesson ->
+            val id = lesson.id()
+            if (id.isNotEmpty()) lessonCache.putIfAbsent(id, lesson.toString())
+        }
         val entries = root.obj()?.get("logEntries")
         return if (entries != null && entries.isJsonArray) {
             entries.asJsonArray.mapNotNull { it.obj() }
