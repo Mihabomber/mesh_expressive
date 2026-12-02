@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <!-- Только HTTPS и только системные и государственные корневые сертификаты: без пользовательских CA и без http -->
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
             <certificates src="@raw/russian_trusted_root_ca" />
             <certificates src="@raw/russian_trusted_sub_ca" />
             <certificates src="@raw/ministry_of_digital_root" />

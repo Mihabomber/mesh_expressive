@@ -239,16 +239,18 @@ object ScheduleImage {
                 val top = y + row * 230f
                 val r = 66f
                 val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (a.unlocked) Color.argb(235, 255, 255, 255) else Color.argb(60, 255, 255, 255)
+                    if (a.unlocked) shader = android.graphics.RadialGradient(cx, top + 60f, r * 1.4f,
+                        Color.rgb(58, 67, 102), Color.rgb(21, 26, 46), Shader.TileMode.CLAMP)
+                    else color = Color.argb(60, 255, 255, 255)
                 }
                 c.drawCircle(cx, top + 80f, r, circle)
                 val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     this.style = Paint.Style.STROKE; strokeWidth = 6f
-                    color = if (a.unlocked) Color.argb(255, 255, 214, 64) else Color.argb(90, 255, 255, 255)
+                    color = if (a.unlocked) AchievementIcons.tint(a.icon) else Color.argb(90, 255, 255, 255)
                 }
                 c.drawCircle(cx, top + 80f, r, ring)
                 AchievementIcons.draw(
-                    c, a.icon, cx, top + 80f, r * 0.72f,
+                    c, a.icon, cx, top + 80f, r * 0.74f,
                     if (a.unlocked) AchievementIcons.tint(a.icon) else Color.argb(90, 255, 255, 255),
                     if (a.unlocked) Color.argb(220, 255, 255, 255) else Color.argb(70, 255, 255, 255)
                 )

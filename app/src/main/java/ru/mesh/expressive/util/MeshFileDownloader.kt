@@ -63,7 +63,9 @@ object MeshFileDownloader {
     }
 
     fun getAttachmentFile(context: Context, fileName: String): File {
-        val safeName = fileName.replace(Regex("[/\\\\:?*\"<>|]"), "_")
+        var safeName = fileName.replace(Regex("[/\\\\:?*\"<>|]"), "_").trim()
+        // Имена «.» и «..» выводят за пределы папки
+        if (safeName.isEmpty() || safeName.all { it == '.' }) safeName = "file"
         return File(getStorageDir(context), safeName)
     }
 
@@ -262,6 +264,7 @@ object MeshFileDownloader {
             val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             if (!downloadsDir.exists()) downloadsDir.mkdirs()
 
+            val fileName = java.io.File(fileName).name.ifBlank { "file" }
             var dest = File(downloadsDir, fileName)
             var counter = 1
             val base = fileName.substringBeforeLast('.')

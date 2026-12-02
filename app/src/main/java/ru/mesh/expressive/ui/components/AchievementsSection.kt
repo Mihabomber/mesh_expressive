@@ -86,7 +86,6 @@ private fun SeriesTile(emoji: String, value: String, label: String, modifier: Mo
 
 @Composable
 private fun BadgeItem(a: Achievement, onClick: () -> Unit) {
-    val gold = Color(0xFFFFC107)
     Column(
         modifier = Modifier
             .width(92.dp)
@@ -99,14 +98,19 @@ private fun BadgeItem(a: Achievement, onClick: () -> Unit) {
             modifier = Modifier
                 .size(64.dp)
                 .background(
-                    if (a.unlocked) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    if (a.unlocked) androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0xFF3A4366), Color(0xFF151A2E))
+                    ) else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHighest),
                     CircleShape
                 )
-                .border(3.dp, if (a.unlocked) gold else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                .border(
+                    3.dp,
+                    if (a.unlocked) Color(ru.mesh.expressive.share.AchievementIcons.tint(a.icon)) else MaterialTheme.colorScheme.outlineVariant,
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.foundation.Canvas(Modifier.size(36.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.size(44.dp)) {
                 drawIntoCanvas { cv ->
                     ru.mesh.expressive.share.AchievementIcons.draw(
                         cv.nativeCanvas, a.icon, size.width / 2, size.height / 2, size.width / 2 * 0.8f,
