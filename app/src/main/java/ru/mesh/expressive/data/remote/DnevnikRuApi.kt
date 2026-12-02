@@ -340,23 +340,42 @@ object DnevnikRuApi {
         personId: String,
         altIds: List<String>,
         get: (String) -> String
-    ): (String) -> String = fun(path: String): String {
-        try {
-            return get(path)
-        } catch (e: DnevnikRuHttpException) {
+    ): (String) -> String {
+        // Что уже выяснили: рабочий идентификатор и пути, для которых запасные варианты не помогли.
+        // Без этого каждая неудача умножала бы число запросов и сервер мог бы начать отказывать.
+        var working: String? = null
+        val hopeless = mutableSetOf<String>()
+        return fun(path: String): String {
             val prefix = "persons/$personId/"
-            if (e.code != 403 || !path.startsWith(prefix)) throw e
+            if (!path.startsWith(prefix)) return get(path)
             val rest = path.removePrefix(prefix)
-            val tries = altIds.map { "persons/$it/$rest" } +
-                if (rest.startsWith("school/")) listOf("users/me/$rest") else emptyList()
-            for (candidate in tries) {
+            val kind = rest.substringBefore('/') + "/" + rest.substringAfter('/', "").substringBefore('/')
+            val known = working
+            if (known != null) {
                 try {
-                    return get(candidate)
-                } catch (x: DnevnikRuHttpException) {
-                    if (x.code != 403) throw x
+                    return get("persons/$known/$rest")
+                } catch (e: DnevnikRuHttpException) {
+                    if (e.code != 403) throw e
                 }
             }
-            throw e
+            try {
+                return get(path)
+            } catch (e: DnevnikRuHttpException) {
+                if (e.code != 403 || kind in hopeless) throw e
+                val tries = altIds.filter { it != known }.map { it to "persons/$it/$rest" } +
+                    if (rest.startsWith("school/")) listOf(null to "users/me/$rest") else emptyList()
+                for ((id, candidate) in tries) {
+                    try {
+                        val answer = get(candidate)
+                        if (id != null) working = id
+                        return answer
+                    } catch (x: DnevnikRuHttpException) {
+                        if (x.code != 403) throw x
+                    }
+                }
+                hopeless += kind
+                throw e
+            }
         }
     }
 
@@ -725,13 +744,7 @@ object DnevnikRuApi {
         val attempts: List<() -> List<String>> = listOf(
             { listOf("$base?${withTime(from, today)}") },
             { listOf("$base?startDate=$from&endDate=$today") },
-            { months.map { (start, end) -> "$base?${withTime(start, end)}" } },
-            {
-                session.subjectNames.keys.map {
-                    "lesson-log-entries/person/${session.personId}/subject/$it" +
-                        "?from=${from}T00:00:00&to=${today}T23:59:59"
-                }
-            }
+            { months.map { (start, end) -> "$base?${withTime(start, end)}" } }
         )
         var failure: DnevnikRuHttpException? = null
         for (attempt in attempts) {
