@@ -459,6 +459,7 @@ class SessionManager(context: Context) {
                     ru.mesh.expressive.ui.theme.AppFont.valueOf(prefs.getString("ui_font", null).orEmpty())
                 }.getOrDefault(default.font),
                 weightShift = prefs.getInt("ui_weight_shift", 0),
+                fontScale = prefs.getFloat("ui_font_scale", 1f).coerceIn(0.8f, 1.6f),
                 customFontPath = prefs.getString("ui_font_path", null).orEmpty(),
                 customFontName = prefs.getString("ui_font_name", null).orEmpty()
             )
@@ -469,6 +470,7 @@ class SessionManager(context: Context) {
             .putInt("ui_gradient_end", value.gradientEnd)
             .putBoolean("ui_liquid_glass", value.liquidGlass)
             .putInt("ui_weight_shift", value.weightShift)
+            .putFloat("ui_font_scale", value.fontScale)
             .putString("ui_font", value.font.name)
             .putString("ui_font_path", value.customFontPath)
             .putString("ui_font_name", value.customFontName)
@@ -706,6 +708,14 @@ class SessionManager(context: Context) {
     var appIconId: String
         get() = prefs.getString("app_icon_id", "default") ?: "default"
         set(value) = prefs.edit().putString("app_icon_id", value).apply()
+
+    var bellEnabled: Boolean
+        get() = prefs.getBoolean("bell_enabled", true)
+        set(value) = prefs.edit().putBoolean("bell_enabled", value).apply()
+
+    var bellStart: String
+        get() = prefs.getString("bell_start", "08:30") ?: "08:30"
+        set(value) = prefs.edit().putString("bell_start", value).apply()
 
     var marksNotifyEnabled: Boolean
         get() = prefs.getBoolean("marks_notify_enabled", false)

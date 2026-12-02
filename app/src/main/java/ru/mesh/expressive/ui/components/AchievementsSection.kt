@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +30,7 @@ import ru.mesh.expressive.util.MarkSeries
 fun AchievementsSection(
     series: MarkSeries,
     achievements: List<Achievement>,
+    summaryText: String = "",
     onShareSchedule: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -45,6 +48,12 @@ fun AchievementsSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SeriesTile("🔥", "${series.currentFives}", "пятёрок подряд", Modifier.weight(1f))
                     SeriesTile("🛡️", "${series.daysWithoutLow}", "дней без троек", Modifier.weight(1f))
+                }
+                if (summaryText.isNotBlank()) {
+                    Text(
+                        "📊 Итоги недели: $summaryText",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(achievements, key = { it.id }) { BadgeItem(it) }
@@ -87,7 +96,15 @@ private fun BadgeItem(a: Achievement) {
                 .border(3.dp, if (a.unlocked) gold else MaterialTheme.colorScheme.outlineVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(a.emoji, fontSize = 30.sp, modifier = Modifier.alpha(if (a.unlocked) 1f else 0.35f))
+            androidx.compose.foundation.Canvas(Modifier.size(36.dp)) {
+                drawIntoCanvas { cv ->
+                    ru.mesh.expressive.share.AchievementIcons.draw(
+                        cv.nativeCanvas, a.icon, size.width / 2, size.height / 2, size.width / 2 * 0.92f,
+                        if (a.unlocked) ru.mesh.expressive.share.AchievementIcons.tint(a.icon)
+                        else android.graphics.Color.argb(90, 150, 150, 150)
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(

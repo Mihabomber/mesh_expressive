@@ -74,6 +74,9 @@ fun DashboardScreen(
     val style by viewModel.uiStyle.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val weekSummaryText = remember(subjectSummaries) {
+        ru.mesh.expressive.util.Achievements.weekSummary(subjectSummaries).text()
+    }
     val achievements = remember(subjectSummaries) {
         if (isDnevnikRu && subjectSummaries.isNotEmpty())
             ru.mesh.expressive.util.Achievements.compute(subjectSummaries) else null
@@ -101,12 +104,13 @@ fun DashboardScreen(
         syncLabel = if (isDnevnikRu && viewModel.isLoggedIn) ru.mesh.expressive.util.DateUtils.updatedLabel(lastSync) else "",
         offline = offline,
         achievements = achievements,
+        weekSummaryText = weekSummaryText,
         onShareSchedule = {
             val week = viewModel.sessionManager.cachedWeekSchedule ?: emptyMap()
             scope.launch {
                 val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     ru.mesh.expressive.share.ScheduleImage.render(
-                        context, week, style, achievements?.first, achievements?.second.orEmpty()
+                        context, week, style, achievements?.first, achievements?.second.orEmpty(), weekSummaryText
                     )
                 }
                 ru.mesh.expressive.share.ScheduleImage.share(context, bmp)
@@ -145,6 +149,7 @@ fun DashboardContent(
     offline: Boolean = false,
     achievements: Pair<ru.mesh.expressive.util.MarkSeries, List<ru.mesh.expressive.util.Achievement>>? = null,
     onShareSchedule: () -> Unit = {},
+    weekSummaryText: String = "",
     isCollegeRegion: Boolean = false,
     isLoggedIn: Boolean,
     onRefresh: () -> Unit,
@@ -277,6 +282,14 @@ fun DashboardContent(
 
             // 1. Expressive Header
             pitem("sync_status") {
+                ru.mesh.expressive.util.Seasons.current()?.let { season ->
+                    Text(
+                        season.greeting,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (syncLabel.isNotBlank() || offline) {
                     Text(
                         text = buildString {
@@ -597,6 +610,7 @@ fun DashboardContent(
                 ru.mesh.expressive.ui.components.AchievementsSection(
                     series = achievements.first,
                     achievements = achievements.second,
+                    summaryText = weekSummaryText,
                     onShareSchedule = onShareSchedule
                 )
             }

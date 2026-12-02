@@ -169,7 +169,8 @@ fun FontPicker(
     style: UiStyle,
     onSelect: (AppFont) -> Unit,
     onFilePicked: (android.net.Uri) -> Unit,
-    onWeightShift: (Int) -> Unit = {}
+    onWeightShift: (Int) -> Unit = {},
+    onFontScale: (Float) -> Unit = {}
 ) {
     // У файлов шрифтов в разных телефонах разные MIME-типы, поэтому тип не ограничиваем
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -217,6 +218,16 @@ fun FontPicker(
             onValueChange = { onWeightShift((it.roundToInt()) * 100) },
             valueRange = -3f..3f,
             steps = 5,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "Размер текста: ${(style.fontScale * 100).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge
+        )
+        Slider(
+            value = style.fontScale,
+            onValueChange = { onFontScale((it * 20).roundToInt() / 20f) },
+            valueRange = 0.8f..1.6f,
             modifier = Modifier.fillMaxWidth()
         )
         if (style.customFontName.isNotBlank()) {

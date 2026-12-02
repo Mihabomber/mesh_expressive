@@ -181,7 +181,7 @@ fun MeshExpressiveTheme(
         androidx.compose.runtime.CompositionLocalProvider(
             LocalUiStyle provides uiStyle,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                density.density, density.fontScale * textScale
+                density.density, density.fontScale * textScale * uiStyle.fontScale
             )
         ) {
             MaterialTheme(

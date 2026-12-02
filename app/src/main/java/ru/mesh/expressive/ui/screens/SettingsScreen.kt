@@ -595,6 +595,44 @@ fun SettingsScreen(
             }
         }
 
+        // Section: звонки
+        item {
+            var bellOn by remember { mutableStateOf(viewModel.sessionManager.bellEnabled) }
+            var bellStart by remember { mutableStateOf(viewModel.sessionManager.bellStart) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SettingsSectionHeader("Звонки")
+                ExpressiveSegmentedCard(index = 0, count = 1) {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Schedule,
+                        title = "Свой режим звонков",
+                        subtitle = "Уроки по 40 мин, перемены 15-15-15-10-10-10-5",
+                        isChecked = bellOn,
+                        onCheckedChange = { on ->
+                            bellOn = on
+                            viewModel.sessionManager.bellEnabled = on
+                            viewModel.repository.reapplyBells()
+                            if (!on) viewModel.refreshData()
+                        }
+                    )
+                    if (bellOn) {
+                        OutlinedTextField(
+                            value = bellStart,
+                            onValueChange = { v ->
+                                bellStart = v.take(5)
+                                if (Regex("([01]?\\d|2[0-3]):[0-5]\\d").matches(v)) {
+                                    viewModel.sessionManager.bellStart = v
+                                    viewModel.repository.reapplyBells()
+                                }
+                            },
+                            label = { Text("Начало 1-го урока (ЧЧ:ММ)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // Section: Оформление по желанию. Всё выключено по умолчанию
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -633,6 +671,7 @@ fun SettingsScreen(
                         style = uiStyle,
                         onSelect = { font -> viewModel.updateUiStyle { it.copy(font = font) } },
                         onWeightShift = { shift -> viewModel.updateUiStyle { it.copy(weightShift = shift) } },
+                        onFontScale = { v -> viewModel.updateUiStyle { it.copy(fontScale = v) } },
                         onFilePicked = { uri ->
                             viewModel.importFont(context, uri) { loaded ->
                                 if (!loaded) {

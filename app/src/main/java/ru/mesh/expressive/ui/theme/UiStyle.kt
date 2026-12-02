@@ -24,6 +24,8 @@ data class UiStyle(
     val font: AppFont = AppFont.STANDARD,
     /** Сдвиг толщины всех надписей: от -300 до +300 с шагом 100. */
     val weightShift: Int = 0,
+    /** Размер текста: 0.8..1.6 от обычного. */
+    val fontScale: Float = 1f,
     val customFontPath: String = "",
     val customFontName: String = ""
 ) {

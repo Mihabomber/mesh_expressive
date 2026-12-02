@@ -60,6 +60,7 @@ object ScheduleImage {
         style: UiStyle,
         series: MarkSeries?,
         achievements: List<Achievement>,
+        summary: String = "",
         today: LocalDate = LocalDate.now()
     ): Bitmap {
         val days = lessonsByDay(week, weekDays(today))
@@ -70,6 +71,8 @@ object ScheduleImage {
         val badgeCols = 4
         val badgeRows = if (achievements.isEmpty()) 0 else (achievements.size + badgeCols - 1) / badgeCols
         var h = 230f
+        val extra = if (summary.isNotBlank()) 90f else 0f
+        h += extra
         if (days.isEmpty()) h += 160f
         days.forEach { h += dayHead + rowH * it.second.size + 24f + gap }
         if (series != null) h += 150f + gap
@@ -83,8 +86,17 @@ object ScheduleImage {
         // Unbounded шире обычного шрифта, поэтому кегль уменьшаем
         val k = if (style.font == AppFont.UNBOUNDED) 0.8f else 1f
 
-        val start = if (style.gradientEnabled) style.gradientStart else 0xFF3F2B96.toInt()
-        val end = if (style.gradientEnabled) style.gradientEnd else 0xFF0E7C86.toInt()
+        val season = ru.mesh.expressive.util.Seasons.current(today)
+        val start = when {
+            style.gradientEnabled -> style.gradientStart
+            season != null -> season.start
+            else -> 0xFF3F2B96.toInt()
+        }
+        val end = when {
+            style.gradientEnabled -> style.gradientEnd
+            season != null -> season.end
+            else -> 0xFF0E7C86.toInt()
+        }
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, 0f, W.toFloat(), h, start, end, Shader.TileMode.CLAMP)
         }
@@ -124,10 +136,16 @@ object ScheduleImage {
 
         var y = 0f
         c.drawText("Расписание", pad, 120f, text(76f, true))
+        season?.let { c.drawText(it.greeting, W - pad, 176f, text(30f, true).apply { textAlign = Paint.Align.RIGHT }) }
         val ds = weekDays(today)
         val range = "${ds.first().dayOfMonth} ${month(ds.first())} – ${ds.last().dayOfMonth} ${month(ds.last())}"
         c.drawText(range, pad, 176f, text(36f, alpha = 210))
         y = 230f
+        if (summary.isNotBlank()) {
+            val sp = text(28f, alpha = 230)
+            wrap(summary, sp, W - pad * 2).take(2).forEachIndexed { i, line -> c.drawText(line, pad, y + 16f + i * 36f, sp) }
+            y += extra
+        }
 
         if (days.isEmpty()) {
             card(pad, y, W - pad, y + 130f)
@@ -184,11 +202,11 @@ object ScheduleImage {
                     color = if (a.unlocked) Color.argb(255, 255, 214, 64) else Color.argb(90, 255, 255, 255)
                 }
                 c.drawCircle(cx, top + 80f, r, ring)
-                val emoji = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    textSize = 66f; textAlign = Paint.Align.CENTER
-                    alpha = if (a.unlocked) 255 else 70
-                }
-                c.drawText(a.emoji, cx, top + 103f, emoji)
+                AchievementIcons.draw(
+                    c, a.icon, cx, top + 80f, r * 0.72f,
+                    if (a.unlocked) AchievementIcons.tint(a.icon) else Color.argb(90, 255, 255, 255),
+                    if (a.unlocked) Color.argb(220, 255, 255, 255) else Color.argb(70, 255, 255, 255)
+                )
                 val t = text(24f, a.unlocked, if (a.unlocked) 255 else 150).apply { textAlign = Paint.Align.CENTER }
                 wrap(a.title, t, cell - 12f).take(2).forEachIndexed { li, line ->
                     c.drawText(line, cx, top + 190f + li * 28f, t)

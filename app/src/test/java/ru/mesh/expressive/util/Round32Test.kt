@@ -42,4 +42,32 @@ class Round32Test {
         assertFalse(WhatsNew.shouldShow(42, 42))
         assertTrue(WhatsNew.shouldShow(41, 42))
     }
+
+    @Test fun bellTimes() {
+        val start = java.time.LocalTime.of(8, 30)
+        assertEquals("08:30" to "09:10", BellSchedule.times(1, start)!!.let { it.first.toString() to it.second.toString() })
+        assertEquals("09:25", BellSchedule.times(2, start)!!.first.toString())
+        assertEquals("10:20", BellSchedule.times(3, start)!!.first.toString())
+        assertEquals("11:15", BellSchedule.times(4, start)!!.first.toString())
+        assertEquals("12:05", BellSchedule.times(5, start)!!.first.toString())
+        assertEquals("12:55", BellSchedule.times(6, start)!!.first.toString())
+        assertEquals("13:45", BellSchedule.times(7, start)!!.first.toString())
+        assertEquals("14:30", BellSchedule.times(8, start)!!.first.toString())
+        assertNull(BellSchedule.times(9, start))
+    }
+
+    @Test fun moreAchievementsAndSummary() {
+        val marks = listOf(mark(1, "2026-12-01", 2), mark(2, "2026-12-02", 5))
+        val subj = listOf(SubjectSummary(subject = "Алгебра", marks = marks))
+        val (_, list) = Achievements.compute(subj, LocalDate.parse("2026-12-02"))
+        assertTrue(list.size >= 15)
+        assertTrue(list.first { it.id == "comeback" }.unlocked)
+        assertTrue(list.first { it.id == "first5" }.unlocked)
+        assertEquals(2, Achievements.weekSummary(subj, LocalDate.parse("2026-12-02")).count)
+    }
+
+    @Test fun seasons() {
+        assertNotNull(Seasons.current(LocalDate.parse("2026-12-25")))
+        assertNull(Seasons.current(LocalDate.parse("2026-10-15")))
+    }
 }

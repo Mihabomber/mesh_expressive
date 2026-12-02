@@ -1185,7 +1185,16 @@ class MeshRepository(val sessionManager: SessionManager) {
     private var dnevnikRuSession: ru.mesh.expressive.data.remote.DnevnikRuSession? = null
     private val dnevnikRuLessonCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    private fun showDnevnikRuSchedule(week: Map<String, List<LessonScheduleItem>>) {
+    /** Пересчитать время уроков по своему звонковому режиму (настройки) и обновить экран. */
+    fun reapplyBells() {
+        val raw = _weekSchedule.value
+        if (raw.isNotEmpty()) showDnevnikRuSchedule(raw)
+    }
+
+    private fun showDnevnikRuSchedule(rawWeek: Map<String, List<LessonScheduleItem>>) {
+        val week = if (sessionManager.bellEnabled)
+            ru.mesh.expressive.util.BellSchedule.apply(rawWeek, ru.mesh.expressive.util.BellSchedule.parseStart(sessionManager.bellStart))
+        else rawWeek
         val today = java.time.LocalDate.now()
         _weekSchedule.value = week
         _scheduleToday.value = week[today.toString()].orEmpty()
