@@ -1585,6 +1585,8 @@ class MeshMainViewModel(
     }
 
     val dnevnikRuError: StateFlow<String?> = repository.dnevnikRuError
+    val lastSyncMillis: StateFlow<Long> = repository.lastSyncMillis
+    val offlineNote: StateFlow<Boolean> = repository.offlineNote
 
     fun onDnevnikRuLogin() {
         _showReAuthDialog.value = false

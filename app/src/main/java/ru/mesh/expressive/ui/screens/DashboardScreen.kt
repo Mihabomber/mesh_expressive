@@ -69,6 +69,15 @@ fun DashboardScreen(
         ru.mesh.expressive.data.remote.DnevnikRuApi.recentMarks(subjectSummaries, java.time.LocalDate.now())
     }
     val isCollegeRegion by viewModel.isCollegeRegion.collectAsState()
+    val lastSync by viewModel.lastSyncMillis.collectAsState()
+    val offline by viewModel.offlineNote.collectAsState()
+    val style by viewModel.uiStyle.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val achievements = remember(subjectSummaries) {
+        if (isDnevnikRu && subjectSummaries.isNotEmpty())
+            ru.mesh.expressive.util.Achievements.compute(subjectSummaries) else null
+    }
 
     val filteredToday = remember(scheduleToday, hideExtraActivities) {
         if (hideExtraActivities) scheduleToday.filterNot { it.isExtraActivity } else scheduleToday
@@ -89,6 +98,20 @@ fun DashboardScreen(
         activeGpa = activeGpa,
         epguSyncError = if (isDnevnikRu) dnevnikRuError else epguSyncError,
         recentMarks = if (isDnevnikRu && viewModel.isLoggedIn) recentMarks else null,
+        syncLabel = if (isDnevnikRu && viewModel.isLoggedIn) ru.mesh.expressive.util.DateUtils.updatedLabel(lastSync) else "",
+        offline = offline,
+        achievements = achievements,
+        onShareSchedule = {
+            val week = viewModel.sessionManager.cachedWeekSchedule ?: emptyMap()
+            scope.launch {
+                val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    ru.mesh.expressive.share.ScheduleImage.render(
+                        context, week, style, achievements?.first, achievements?.second.orEmpty()
+                    )
+                }
+                ru.mesh.expressive.share.ScheduleImage.share(context, bmp)
+            }
+        },
         onOpenMark = { viewModel.openMarkDetails(it) },
         isCollegeRegion = isCollegeRegion,
         isLoggedIn = viewModel.isLoggedIn,
@@ -118,6 +141,10 @@ fun DashboardContent(
     epguSyncError: String? = null,
     recentMarks: List<ru.mesh.expressive.data.model.MarkItem>? = null,
     onOpenMark: (ru.mesh.expressive.data.model.MarkItem) -> Unit = {},
+    syncLabel: String = "",
+    offline: Boolean = false,
+    achievements: Pair<ru.mesh.expressive.util.MarkSeries, List<ru.mesh.expressive.util.Achievement>>? = null,
+    onShareSchedule: () -> Unit = {},
     isCollegeRegion: Boolean = false,
     isLoggedIn: Boolean,
     onRefresh: () -> Unit,
@@ -154,15 +181,18 @@ fun DashboardContent(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
-        ) {
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+        val rightSide = setOf("schedule_header", "schedule_empty", "homework_section", "vacations_card")
+        val sections: androidx.compose.foundation.lazy.LazyListScope.(Int) -> Unit = { part ->
+            fun androidx.compose.foundation.lazy.LazyListScope.pitem(
+                key: String,
+                content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit
+            ) {
+                val side = if (key in rightSide) 1 else 0
+                if (!wide || side == part) item(key = key, content = content)
+            }
             if (!epguSyncError.isNullOrBlank()) {
-                item(key = "epgu_sync_error") {
+                pitem("epgu_sync_error") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = ExpressiveCardShape,
@@ -193,7 +223,7 @@ fun DashboardContent(
 
             // Demo Mode Banner
             if (!isLoggedIn) {
-                item(key = "demo_banner") {
+                pitem("demo_banner") {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -246,7 +276,19 @@ fun DashboardContent(
             }
 
             // 1. Expressive Header
-            item(key = "profile_header") {
+            pitem("sync_status") {
+                if (syncLabel.isNotBlank() || offline) {
+                    Text(
+                        text = buildString {
+                            if (offline) append("Нет связи — показаны сохранённые данные. ")
+                            append(syncLabel)
+                        }.trim().replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (offline) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            pitem("profile_header") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = ExpressiveHeroShape,
@@ -324,7 +366,7 @@ fun DashboardContent(
         }
 
         // 2. Overview Row: GPA & Moskvionok Balance
-        item(key = "overview_row") {
+        pitem("overview_row") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -454,7 +496,7 @@ fun DashboardContent(
         }
 
         if (isCollegeRegion) {
-            item(key = "college_quick_actions") {
+            pitem("college_quick_actions") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -544,13 +586,23 @@ fun DashboardContent(
         }
 
         if (recentMarks != null) {
-            item(key = "recent_marks") {
+            pitem("recent_marks") {
                 RecentMarksSection(marks = recentMarks, onOpenMark = onOpenMark)
             }
         }
 
         // 4. Schedule Section with Segmented Toggle (Сегодня / Завтра)
-        item(key = "schedule_header") {
+        if (achievements != null) {
+            pitem("achievements") {
+                ru.mesh.expressive.ui.components.AchievementsSection(
+                    series = achievements.first,
+                    achievements = achievements.second,
+                    onShareSchedule = onShareSchedule
+                )
+            }
+        }
+
+        pitem("schedule_header") {
             Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -576,7 +628,7 @@ fun DashboardContent(
 
         val currentSchedule = if (dashboardDay == DashboardDay.TODAY) scheduleToday else scheduleTomorrow
         if (currentSchedule.isEmpty()) {
-            item(key = "schedule_empty") {
+            pitem("schedule_empty") {
                 ru.mesh.expressive.ui.components.ExpressiveEmptyState(
                     title = "Здесь ничего нет",
                     subtitle = "На выбранный день уроков в расписании нет",
@@ -598,7 +650,7 @@ fun DashboardContent(
         }
 
 
-        item(key = "homework_section") {
+        pitem("homework_section") {
             Spacer(modifier = Modifier.height(6.dp))
             DashboardHomeworkSection(
                 sectionTitle = sectionTitle,
@@ -617,12 +669,32 @@ fun DashboardContent(
         }
 
         // Каникулы и учебные периоды внизу экрана
-        item(key = "vacations_card") {
+        pitem("vacations_card") {
             Spacer(modifier = Modifier.height(6.dp))
             vacationsCard()
         }
+        }
+        if (wide) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                for (part in 0..1) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
+                    ) { sections(part) }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
+            ) { sections(0) }
+        }
     }
-}
 }
 
 @Composable
@@ -655,7 +727,22 @@ private fun RecentMarksSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                shown.forEach { mark ->
+                shown.forEachIndexed { index, mark ->
+                    // Оценки плавно «влетают» справа по очереди
+                    var visible by remember(mark.id) { mutableStateOf(false) }
+                    LaunchedEffect(mark.id) {
+                        delay(80L * index.coerceAtMost(8))
+                        visible = true
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = visible,
+                        enter = androidx.compose.animation.slideInHorizontally(
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.65f, stiffness = 260f
+                            ),
+                            initialOffsetX = { it }
+                        ) + androidx.compose.animation.fadeIn()
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -681,6 +768,7 @@ private fun RecentMarksSection(
                             mark = mark,
                             onClick = { onOpenMark(mark) }
                         )
+                    }
                     }
                 }
                 if (marks.size > 5) {

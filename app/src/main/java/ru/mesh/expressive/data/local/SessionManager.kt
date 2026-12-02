@@ -692,6 +692,21 @@ class SessionManager(context: Context) {
         get() = prefs.getBoolean("dnevnik_ru_notify_initialized", false)
         set(value) = prefs.edit().putBoolean("dnevnik_ru_notify_initialized", value).apply()
 
+    /** Когда данные Дневник.ру последний раз успешно загрузились (мс). */
+    var lastSyncMillis: Long
+        get() = prefs.getLong("last_sync_millis", 0L)
+        set(value) = prefs.edit().putLong("last_sync_millis", value).apply()
+
+    /** Версия, для которой уже показан экран «Что нового». -1 — первый запуск. */
+    var whatsNewSeenVersion: Int
+        get() = prefs.getInt("whats_new_seen_version", -1)
+        set(value) = prefs.edit().putInt("whats_new_seen_version", value).apply()
+
+    /** Выбранный значок приложения (id из AppIcons). */
+    var appIconId: String
+        get() = prefs.getString("app_icon_id", "default") ?: "default"
+        set(value) = prefs.edit().putString("app_icon_id", value).apply()
+
     var marksNotifyEnabled: Boolean
         get() = prefs.getBoolean("marks_notify_enabled", false)
         set(value) = prefs.edit().putBoolean("marks_notify_enabled", value).apply()

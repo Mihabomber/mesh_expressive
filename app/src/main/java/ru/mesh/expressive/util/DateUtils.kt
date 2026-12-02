@@ -459,4 +459,26 @@ object DateUtils {
         val month = cal.get(Calendar.MONTH) + 1
         return if (month >= 8) "$year / ${year + 1}" else "${year - 1} / $year"
     }
+
+    /** «обновлено только что / сегодня в 18:40 / вчера в 18:40 / 28 ноября в 18:40» */
+    fun updatedLabel(syncMillis: Long, nowMillis: Long = System.currentTimeMillis(), zone: TimeZone = TimeZone.getDefault()): String {
+        if (syncMillis <= 0L) return ""
+        val diffMin = (nowMillis - syncMillis) / 60_000
+        if (diffMin in 0..1) return "обновлено только что"
+        fun cal(ms: Long) = Calendar.getInstance(zone).apply { timeInMillis = ms }
+        val a = cal(syncMillis)
+        val b = cal(nowMillis)
+        fun dayNum(c: Calendar) = c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+        val time = String.format(Locale.US, "%02d:%02d", a.get(Calendar.HOUR_OF_DAY), a.get(Calendar.MINUTE))
+        val yesterday = cal(nowMillis).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        return when (dayNum(a)) {
+            dayNum(b) -> "обновлено сегодня в $time"
+            dayNum(yesterday) -> "обновлено вчера в $time"
+            else -> {
+                val months = arrayOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
+                    "августа", "сентября", "октября", "ноября", "декабря")
+                "обновлено ${a.get(Calendar.DAY_OF_MONTH)} ${months[a.get(Calendar.MONTH)]} в $time"
+            }
+        }
+    }
 }

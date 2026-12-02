@@ -86,45 +86,137 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 )
                 .take(3)
 
+        /** Сколько процентов текущего урока прошло. */
+        internal fun lessonProgress(lesson: LessonScheduleItem, now: LocalTime): Int {
+            val from = time(lesson.startTime) ?: return 0
+            val to = time(lesson.endTime) ?: return 0
+            val total = java.time.Duration.between(from, to).seconds.coerceAtLeast(1)
+            val passed = java.time.Duration.between(from, now).seconds.coerceIn(0, total)
+            return (passed * 100 / total).toInt()
+        }
+
+        /** «осталось 23 мин» / «через 12 мин» */
+        internal fun minutesBetween(from: LocalDateTime, to: LocalDateTime): Long =
+            java.time.Duration.between(from, to).toMinutes().coerceAtLeast(0)
+
+        private fun chipBackground(raw: String): Int = when (raw.trimEnd('+', '-').toIntOrNull()) {
+            5 -> R.drawable.widget_chip_5
+            4 -> R.drawable.widget_chip_4
+            3 -> R.drawable.widget_chip_3
+            2, 1 -> R.drawable.widget_chip_2
+            else -> R.drawable.widget_chip_0
+        }
+
+        private fun shortSubject(name: String) = name.trim().take(14)
+
+        /** Градиент пользователя (если включён) вместо стандартного фона. */
+        private fun gradientBitmap(style: ru.mesh.expressive.ui.theme.UiStyle): android.graphics.Bitmap {
+            val w = 640
+            val h = 480
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(), style.gradientStart, style.gradientEnd,
+                    android.graphics.Shader.TileMode.CLAMP
+                )
+            }
+            c.drawRoundRect(android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), 56f, 56f, paint)
+            if (style.liquidGlass) {
+                val glass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(40, 255, 255, 255)
+                }
+                c.drawCircle(w * 0.85f, 40f, 170f, glass)
+            }
+            return bmp
+        }
+
         private fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val session = SessionManager(context)
             val loggedIn = session.isLoggedIn
             val week = session.cachedWeekSchedule.orEmpty()
             val subjects = session.cachedSubjectSummaries.orEmpty()
+            val homework = session.cachedHomeworkList.orEmpty()
+            val style = session.uiStyle
             val now = LocalDateTime.now()
             val (current, next, refreshAt) = pickLessons(week, now)
             val marks = latestMarks(subjects)
+            val updated = ru.mesh.expressive.util.DateUtils.updatedLabel(session.lastSyncMillis)
+            val pending = homework.count { !it.isDone }
 
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val chipIds = listOf(
+                Triple(R.id.widget_chip1, R.id.widget_chip1_value, R.id.widget_chip1_subject),
+                Triple(R.id.widget_chip2, R.id.widget_chip2_value, R.id.widget_chip2_subject),
+                Triple(R.id.widget_chip3, R.id.widget_chip3_value, R.id.widget_chip3_subject)
+            )
             ids.forEach { id ->
                 val views = RemoteViews(context.packageName, R.layout.widget_schedule)
+                if (style.gradientEnabled) {
+                    views.setInt(R.id.widget_root, "setBackgroundColor", android.graphics.Color.TRANSPARENT)
+                    views.setImageViewBitmap(R.id.widget_bg_img, gradientBitmap(style))
+                    views.setViewVisibility(R.id.widget_bg_img, android.view.View.VISIBLE)
+                } else {
+                    views.setViewVisibility(R.id.widget_bg_img, android.view.View.GONE)
+                }
+                views.setTextViewText(R.id.widget_now_label, if (current != null) "СЕЙЧАС" else "УРОК")
                 views.setTextViewText(
                     R.id.widget_now,
                     when {
                         !loggedIn -> "Войдите в приложение"
-                        current != null -> describe(current)
+                        current != null -> "${current.subject}${if (current.room.isNotBlank()) " · каб. ${current.room}" else ""}"
                         else -> "Урока сейчас нет"
                     }
                 )
+                if (current != null) {
+                    val end = now.toLocalDate().atTime(time(current.endTime))
+                    views.setTextViewText(R.id.widget_left, "ещё ${minutesBetween(now, end)} мин")
+                    views.setProgressBar(R.id.widget_progress, 100, lessonProgress(current, now.toLocalTime()), false)
+                    views.setViewVisibility(R.id.widget_progress, android.view.View.VISIBLE)
+                } else {
+                    views.setTextViewText(R.id.widget_left, "")
+                    views.setViewVisibility(R.id.widget_progress, android.view.View.INVISIBLE)
+                }
                 views.setTextViewText(
                     R.id.widget_next,
                     next?.let { n ->
-                        val tomorrow = n.date != now.toLocalDate().toString()
-                        (if (tomorrow) "${n.date.substring(8, 10)}.${n.date.substring(5, 7)}: " else "") + describe(n)
+                        val sameDay = n.date == now.toLocalDate().toString()
+                        val whenText = if (sameDay) {
+                            "через ${minutesBetween(now, now.toLocalDate().atTime(time(n.startTime)))} мин"
+                        } else "${n.date.substring(8, 10)}.${n.date.substring(5, 7)} в ${n.startTime.take(5)}"
+                        "Дальше: ${n.subject} · $whenText"
                     } ?: "Уроков впереди нет"
                 )
+                chipIds.forEachIndexed { i, (box, value, subject) ->
+                    val item = marks.getOrNull(i)
+                    if (item == null) {
+                        views.setViewVisibility(box, android.view.View.GONE)
+                    } else {
+                        views.setViewVisibility(box, android.view.View.VISIBLE)
+                        views.setInt(box, "setBackgroundResource", chipBackground(item.second.rawValue))
+                        views.setTextViewText(value, item.second.rawValue)
+                        views.setTextViewText(subject, shortSubject(item.first))
+                    }
+                }
+                views.setViewVisibility(R.id.widget_marks_empty, if (marks.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
                 views.setTextViewText(
-                    R.id.widget_marks,
-                    if (marks.isEmpty()) "Оценок пока нет"
-                    else marks.joinToString("\n") { (subject, mark) -> "${mark.rawValue}  $subject" }
+                    R.id.widget_footer,
+                    listOfNotNull(
+                        if (pending > 0) "Домашка: $pending" else null,
+                        updated.ifBlank { null }
+                    ).joinToString(" · ")
                 )
                 views.setOnClickPendingIntent(R.id.widget_root, open)
                 manager.updateAppWidget(id, views)
             }
-            scheduleTick(context, refreshAt)
+            // Пока идёт урок, обновляем каждые 5 минут ради полоски прогресса и счётчика
+            val tickAt = if (current != null && refreshAt != null) {
+                minOf(refreshAt, now.plusMinutes(5))
+            } else refreshAt
+            scheduleTick(context, tickAt)
         }
 
         /** Обновляем виджет, когда закончится урок или начнётся следующий. */

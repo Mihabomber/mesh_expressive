@@ -1310,6 +1310,25 @@ fun MeshMainApp(
             )
         }
 
+        var showWhatsNew by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            val sm = viewModel.sessionManager
+            val seen = sm.whatsNewSeenVersion
+            val cur = BuildConfig.VERSION_CODE
+            when {
+                // Уже вошедший пользователь, обновившийся с версии без этого экрана
+                seen == -1 && viewModel.isLoggedIn -> showWhatsNew = true
+                seen == -1 -> sm.whatsNewSeenVersion = cur
+                ru.mesh.expressive.ui.components.WhatsNew.shouldShow(seen, cur) -> showWhatsNew = true
+            }
+        }
+        if (showWhatsNew && currentTab != MainTab.AUTH) {
+            ru.mesh.expressive.ui.components.WhatsNewDialog(onDismiss = {
+                showWhatsNew = false
+                viewModel.sessionManager.whatsNewSeenVersion = BuildConfig.VERSION_CODE
+            })
+        }
+
         availableUpdate?.let { release ->
             ru.mesh.expressive.ui.components.UpdateAvailableDialog(
                 releaseInfo = release,

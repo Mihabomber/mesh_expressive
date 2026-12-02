@@ -1155,6 +1155,12 @@ class MeshRepository(val sessionManager: SessionManager) {
         return first
     }
 
+    private val _lastSyncMillis = MutableStateFlow(sessionManager.lastSyncMillis)
+    val lastSyncMillis: StateFlow<Long> = _lastSyncMillis.asStateFlow()
+    private val _offlineNote = MutableStateFlow(false)
+    /** true, если последняя попытка обновления не удалась и показаны сохранённые данные. */
+    val offlineNote: StateFlow<Boolean> = _offlineNote.asStateFlow()
+
     private val _dnevnikRuError = MutableStateFlow<String?>(null)
     val dnevnikRuError: StateFlow<String?> = _dnevnikRuError.asStateFlow()
 
@@ -1267,12 +1273,17 @@ class MeshRepository(val sessionManager: SessionManager) {
             ru.mesh.expressive.MeshApplication.appContext?.let {
                 ru.mesh.expressive.widget.ScheduleWidgetProvider.refresh(it)
             }
+            val now = System.currentTimeMillis()
+            sessionManager.lastSyncMillis = now
+            _lastSyncMillis.value = now
+            _offlineNote.value = false
             _dnevnikRuError.value = diary.warnings.takeIf { it.isNotEmpty() }
                 ?.joinToString("\n", prefix = "Не всё загрузилось:\n")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!stillCurrent()) return
+            _offlineNote.value = sessionManager.lastSyncMillis > 0L
             _dnevnikRuError.value = ru.mesh.expressive.data.remote.DnevnikRuApi.errorMessage(e)
             if ((e as? ru.mesh.expressive.data.remote.DnevnikRuHttpException)?.needsLogin == true) {
                 notifyUnauthorized()

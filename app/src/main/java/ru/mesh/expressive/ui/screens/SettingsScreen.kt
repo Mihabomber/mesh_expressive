@@ -24,6 +24,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -535,6 +536,62 @@ fun SettingsScreen(
                     index = 6,
                     count = 7
                 )
+            }
+        }
+
+        // Section: значок приложения
+        item {
+            val iconCtx = androidx.compose.ui.platform.LocalContext.current
+            var iconId by remember { mutableStateOf(viewModel.sessionManager.appIconId) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SettingsSectionHeader("Значок приложения")
+                ExpressiveSegmentedCard(index = 0, count = 1) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Цвет значка на главном экране телефона. Лаунчер может обновить его не сразу.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ru.mesh.expressive.util.AppIcons.all.forEach { v ->
+                                val picked = v.id == iconId
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            iconId = v.id
+                                            viewModel.sessionManager.appIconId = v.id
+                                            ru.mesh.expressive.util.AppIcons.apply(iconCtx, v.id)
+                                        }
+                                        .padding(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .background(androidx.compose.ui.graphics.Color(v.color), CircleShape)
+                                            .border(
+                                                if (picked) 3.dp else 1.dp,
+                                                if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("📓", fontSize = 24.sp)
+                                    }
+                                    Text(
+                                        v.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
