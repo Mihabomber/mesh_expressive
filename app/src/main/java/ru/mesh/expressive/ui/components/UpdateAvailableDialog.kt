@@ -332,7 +332,11 @@ fun UpdateAvailableDialog(
         confirmButton = {
             AppButton(
                 onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                    // Сначала открываем страницу релиза, если APK недоступен.
+                    // Разрешение на установку требуется только для локального APK.
+                    if (releaseInfo.apkDownloadUrl.isNullOrBlank()) {
+                        startDownloadAndInstall()
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                         needsPermission = true
                         val permIntent = Intent(
                             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

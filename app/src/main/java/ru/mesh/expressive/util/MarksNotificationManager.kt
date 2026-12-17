@@ -33,6 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 object MarksNotificationManager {
@@ -40,6 +41,7 @@ object MarksNotificationManager {
     private const val CHANNEL_UPDATES = "marks_updates"
     private const val CHANNEL_ALERTS = "marks_alerts"
     private const val JOB_ID = 4201
+    private val pollInProgress = AtomicBoolean(false)
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -155,6 +157,15 @@ object MarksNotificationManager {
      * (точно как в оригинальном клиенте МЭШ, без скачивания всего дневника)
      */
     fun pollNotificationsSearch(context: Context, sessionManager: SessionManager) {
+        if (!pollInProgress.compareAndSet(false, true)) return
+        try {
+            pollNotificationsSearchInternal(context, sessionManager)
+        } finally {
+            pollInProgress.set(false)
+        }
+    }
+
+    private fun pollNotificationsSearchInternal(context: Context, sessionManager: SessionManager) {
         if (!sessionManager.marksNotifyEnabled) return
         // Эта лента есть только в API МЭШ; для Дневник.ру сверяем оценки напрямую
         if (sessionManager.getActiveRegion().isDnevnikRu) {
@@ -199,7 +210,6 @@ object MarksNotificationManager {
             val eventsToShow = mutableListOf<Triple<String, String, String>>()
             // ID события для каждого элемента eventsToShow, чтобы не терять непоказанные
             val showIds = mutableListOf<String>()
-            var lastId = ""
 
             for (el in arr) {
                 if (!el.isJsonObject) continue
@@ -207,10 +217,8 @@ object MarksNotificationManager {
                 val eventId = obj.get("id")?.asString
                     ?: obj.get("event_id")?.asString
                     ?: "${obj.get("event_type")?.asString}_${obj.get("datetime")?.asString}_${obj.get("subject_name")?.asString}"
-                if (eventsToShow.size > showIds.size) showIds.add(lastId)
                 if (eventId in seen) continue
                 seen.add(eventId)
-                lastId = eventId
 
                 if (isInitialBaseline) continue
 
@@ -235,8 +243,10 @@ object MarksNotificationManager {
                         if (numericVal != null && numericVal in 2..5 && numericVal !in allowedValues) continue
                         if (isPt && sessionManager.marksNotifyPoint) {
                             eventsToShow.add(Triple(CHANNEL_ALERTS, "$subject: точка $newValStr", "Выставлена точка$detailLine"))
+                            showIds.add(eventId)
                         } else if (!isPt && sessionManager.marksNotifyNew) {
                             eventsToShow.add(Triple(CHANNEL_UPDATES, "$subject: оценка $newValStr", "Новая оценка$detailLine"))
+                            showIds.add(eventId)
                         }
                     }
                     "update_mark" -> {
@@ -244,16 +254,17 @@ object MarksNotificationManager {
                         if (numericVal != null && numericVal in 2..5 && numericVal !in allowedValues) continue
                         val transition = if (oldValStr.isNotBlank()) "$oldValStr → $newValStr" else newValStr
                         eventsToShow.add(Triple(CHANNEL_UPDATES, "$subject: исправлено $transition", "Оценка изменена$detailLine"))
+                        showIds.add(eventId)
                     }
                     "create_mark_comment", "update_mark_comment" -> {
                         if (!sessionManager.marksNotifyChanged) continue
                         val commentText = obj.get("new_mark_comment")?.asString?.takeIf { it.isNotBlank() } ?: "Новый комментарий учителя"
                         eventsToShow.add(Triple(CHANNEL_ALERTS, "$subject: комментарий к оценке", commentText))
+                        showIds.add(eventId)
                     }
                 }
             }
 
-            if (eventsToShow.size > showIds.size) showIds.add(lastId)
             val canNotify = hasNotificationPermission(context) && !isQuietHoursNow(sessionManager)
             val limit = if (canNotify) 8 else 0
             // Что не показано сейчас (тихие часы, нет разрешения, больше 8), останется непрочитанным
