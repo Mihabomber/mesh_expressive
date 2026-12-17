@@ -5793,7 +5793,8 @@ class MeshRepository(val sessionManager: SessionManager) {
                     currentDayLessons.add(lessonItem)
                 }
 
-                val updated = _weekSchedule.value.toMutableMap()
+                val cutoffStr = java.time.LocalDate.now().minusDays(21).toString()
+                val updated = _weekSchedule.value.filterKeys { it >= cutoffStr }.toMutableMap()
                 try {
                     val sdfDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
                     val curD = sdfDate.parse(beginDate)
@@ -5810,9 +5811,15 @@ class MeshRepository(val sessionManager: SessionManager) {
                     }
                 } catch (_: Exception) {}
 
-                updated.putAll(eventMap)
+                eventMap.forEach { (dateKey, lessons) ->
+                    updated[dateKey] = deduplicateDayLessons(lessons)
+                }
                 _weekSchedule.value = updated
                 sessionManager.cachedWeekSchedule = updated
+                _scheduleToday.value = updated[java.time.LocalDate.now().toString()].orEmpty()
+                _scheduleTomorrow.value = updated[java.time.LocalDate.now().plusDays(1).toString()].orEmpty()
+                sessionManager.cachedScheduleToday = _scheduleToday.value
+                sessionManager.cachedScheduleTomorrow = _scheduleTomorrow.value
                 return@withContext true
             }
         } catch (_: Exception) {}
@@ -5889,7 +5896,8 @@ class MeshRepository(val sessionManager: SessionManager) {
             val mapped = GosuslugiMapper.mapLessons(lessons, marks, homeworks)
             val eventMap = mapped.groupBy { it.date }
 
-            val updated = _weekSchedule.value.toMutableMap()
+            val cutoffStr = java.time.LocalDate.now().minusDays(21).toString()
+            val updated = _weekSchedule.value.filterKeys { it >= cutoffStr }.toMutableMap()
             val isoFmt = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
             var cursor = startLocal
             while (!cursor.isAfter(endLocal)) {
@@ -5899,9 +5907,15 @@ class MeshRepository(val sessionManager: SessionManager) {
                 }
                 cursor = cursor.plusDays(1)
             }
-            updated.putAll(eventMap)
+            eventMap.forEach { (dateKey, lessons) ->
+                updated[dateKey] = deduplicateDayLessons(lessons)
+            }
             _weekSchedule.value = updated
             sessionManager.cachedWeekSchedule = updated
+            _scheduleToday.value = updated[java.time.LocalDate.now().toString()].orEmpty()
+            _scheduleTomorrow.value = updated[java.time.LocalDate.now().plusDays(1).toString()].orEmpty()
+            sessionManager.cachedScheduleToday = _scheduleToday.value
+            sessionManager.cachedScheduleTomorrow = _scheduleTomorrow.value
             return@withContext true
         } catch (_: Exception) {
             false
