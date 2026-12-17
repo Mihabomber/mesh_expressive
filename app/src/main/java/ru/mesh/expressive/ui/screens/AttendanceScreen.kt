@@ -58,7 +58,7 @@ fun AttendanceScreen(viewModel: MeshMainViewModel) {
                 }
             }
             AttendanceFilter.UNEXCUSED -> attendance.days.mapNotNull { day ->
-                val matching = day.missedLessons.filter { !it.isExcused && !it.isPlanned }
+                val matching = day.missedLessons.filter { !it.isExcused && !it.isPlanned && it.reason != "Опоздание" }
                 if (matching.isNotEmpty()) day.copy(missedLessons = matching) else null
             }
             AttendanceFilter.PLANNED -> attendance.days.mapNotNull { day ->
@@ -511,17 +511,26 @@ fun DailyAttendanceTimelineCard(record: AttendanceDayRecord) {
                             )
                         }
                     } else if (record.missedLessons.isNotEmpty()) {
+                        val onlyLate = record.missedLessons.all { it.reason == "Опоздание" }
                         Surface(
                             shape = PillShape,
-                            color = if (record.isExcused) MaterialTheme.colorScheme.surfaceVariant else ScoreRedContainer
+                            color = when {
+                                onlyLate -> MaterialTheme.colorScheme.secondaryContainer
+                                record.isExcused -> MaterialTheme.colorScheme.surfaceVariant
+                                else -> ScoreRedContainer
+                            }
                         ) {
                             Text(
-                                text = "ПРОПУСК: ${record.missedLessons.size}",
+                                text = if (onlyLate) "ОПОЗДАНИЕ: ${record.missedLessons.size}" else "ПРОПУСК: ${record.missedLessons.size}",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (record.isExcused) MaterialTheme.colorScheme.onSurfaceVariant else ScoreRed
+                                color = when {
+                                    onlyLate -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    record.isExcused -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> ScoreRed
+                                }
                             )
                         }
                     }
